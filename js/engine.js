@@ -1,5 +1,5 @@
 // Parcours (nœuds), génération des séances et exercices façon « petites bouchées ».
-import { esc, h, shuffle, pick, sample, arLetters, tokensAr, tokensFr, normAr, normFr, similarity, mascot, sfx, ask, arWrap } from './util.js';
+import { esc, h, shuffle, pick, sample, arLetters, tokensAr, tokensFr, normAr, normFr, similarity, mascot, sfx, ask, arWrap, speechMatch, micLog } from './util.js';
 import { store } from './store.js';
 import { tts, stt } from './tts.js';
 
@@ -109,7 +109,8 @@ const X = {
       .filter(l => !letters.includes(l)).slice(0, letters.length > 5 ? 2 : 3);
     return { type: 'spell', w, letters, bank: shuffle([...letters, ...extra]), words: [w] };
   },
-  speak: w => (store.settings.mic && stt.supported && !X._micOff) ? { type: 'speak', w, words: [w] } : null,
+  // pas de micro sur un morceau de mot (ـي) ni sur un mot trop court pour être reconnu seul
+  speak: w => (store.settings.mic && stt.supported && !X._micOff && !/^\s*ـ/.test(w.ar) && normAr(w.ar).replace(/\s/g, '').length >= 2) ? { type: 'speak', w, words: [w] } : null,
   buildAr: (line, lines) => {
     const ans = tokensAr(line.ar);
     const other = [...new Set(lines.filter(l => l !== line).flatMap(l => tokensAr(l.ar)))].filter(t => !ans.some(a => normAr(a) === normAr(t)));
@@ -333,22 +334,31 @@ const R = {
       <button class="mic" aria-label="Parler">🎤</button><p class="muted" style="text-align:center">Appuie sur le micro, puis lis la phrase.</p>
       <div style="text-align:center;margin-top:10px"><button class="link" data-skip>Je ne peux pas parler maintenant</button></div></div>`);
     bindSpeak(el);
-    let heard = null;
-    const mic = el.querySelector('.mic');
+    let best = null, tries = 0;
+    const mic = el.querySelector('.mic'), msg = el.querySelector('p');
+    const ERR = { 'no-speech': "Je n'ai rien entendu : appuie, attends le petit bip, puis parle fort.",
+      'audio-capture': 'Le micro ne répond pas.', 'not-allowed': 'Le micro est bloqué : autorise-le dans Chrome.',
+      network: 'Pas de réseau : la reconnaissance vocale de Chrome a besoin d’internet.', aborted: 'Réessaie.' };
     mic.addEventListener('click', async () => {
-      mic.classList.add('on');
+      if (mic.classList.contains('on')) { stt.stop(); return; }
+      tts.stop();                                   // la voix de l'appli ne doit pas être entendue par le micro
+      mic.classList.add('on'); msg.textContent = 'Je t’écoute…';
       try {
         const alts = await stt.listen('ar-SA');
-        const target = normAr(w.ar);
-        heard = alts.length ? Math.max(...alts.map(a => similarity(normAr(a), target))) : 0;
-        el.querySelector('p').textContent = alts[0] ? `J'ai entendu : ${alts[0]}` : "Je n'ai rien entendu, réessaie.";
-        ready(alts.length > 0);
-      } catch (e) { el.querySelector('p').textContent = 'Micro indisponible (' + e + ').'; }
+        if (!alts.length) { msg.textContent = ERR['no-speech']; mic.classList.remove('on'); return; }
+        tries++;
+        const r = speechMatch(alts, w.ar, w.lat);
+        micLog.add({ t: Date.now(), target: w.ar, alts, ok: r.ok, score: Math.round(r.score * 100) });
+        if (!best || r.ok > best.ok || (r.ok === best.ok && r.score > best.score)) best = r;   // on garde le meilleur essai
+        msg.textContent = best.ok ? `Bravo ! J'ai entendu : ${r.heard}` : `J'ai entendu : ${r.heard}${tries < 3 ? ' · Tu peux réessayer.' : ''}`;
+        ready(true);
+        if (best.ok) sfx.tap?.();
+      } catch (e) { msg.textContent = ERR[e] || ('Micro indisponible (' + e + ').'); }
       mic.classList.remove('on');
     });
     el.querySelector('[data-skip]').addEventListener('click', () => { X._micOff = true; setTimeout(() => X._micOff = false, 15 * 60e3); api.skip(); });
     ready(false);
-    return { el, check: () => ({ ok: heard >= 0.6, noHeart: true, sol: arSpan(w.ar) }) };
+    return { el, check: () => ({ ok: !!best?.ok, noHeart: true, sol: arSpan(w.ar) }) };
   },
 
   buildAr(ex, ready, api, mode = 'fr') {

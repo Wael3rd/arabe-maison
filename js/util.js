@@ -196,3 +196,72 @@ export async function sha256(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
+
+/* ---------- prononciation : comparer ce que la reconnaissance vocale a entendu ----------
+   La reconnaissance de Chrome écrit ce qu'elle entend sans voyelles, parfois en chiffres (٩, 9),
+   en collant ou séparant les mots autrement, avec ou sans « ال », et confond les lettres proches
+   (ث/س, ذ/ز, ص/س, ض/د, ط/ت, ظ/ز). On ramène les deux côtés à un « squelette » commun avant de comparer. */
+const NUM = {
+  0: ['صفر'], 1: ['واحد', 'واحده', 'احد', 'احدي'], 2: ['اثنان', 'اثنين', 'اثنتان', 'اثنتين', 'زوز'],
+  3: ['ثلاث', 'ثلاثه'], 4: ['اربع', 'اربعه'], 5: ['خمس', 'خمسه'], 6: ['ست', 'سته'], 7: ['سبع', 'سبعه'],
+  8: ['ثماني', 'ثمانيه', 'ثمان'], 9: ['تسع', 'تسعه'], 10: ['عشر', 'عشره'],
+  11: ['احدي عشره', 'احد عشر', 'احدي عشر'], 12: ['اثنا عشر', 'اثنتا عشره', 'اثنتي عشره'],
+};
+const FOLD = { 'ث': 'س', 'ذ': 'ز', 'ظ': 'ز', 'ض': 'د', 'ص': 'س', 'ط': 'ت' };
+function foldWord(t) {
+  t = t.replace(/[ثذظضصط]/g, c => FOLD[c]).replace(/ء/g, '');
+  if (t.length > 3 && t.startsWith('وال')) t = t.slice(3);
+  else if (t.length > 3 && (t.startsWith('ال') || t.startsWith('لل'))) t = t.slice(2);
+  else if (t.length > 3 && t.startsWith('و')) t = t.slice(1);
+  return t;
+}
+const skel = s => normAr(s).split(' ').filter(Boolean).map(foldWord).filter(Boolean);
+const editDist = (a, b) => Math.round((1 - similarity(a, b)) * Math.max(a.length, b.length));
+const wordOk = (w, h) => editDist(w, h) <= Math.max(1, Math.round(w.length * 0.3));
+
+/** Remplace les nombres écrits en chiffres par le mot qui colle le mieux à la cible. */
+function heardSkel(s, target) {
+  const parts = String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).split(/(\d+)/);
+  return parts.flatMap(p => {
+    if (!/^\d+$/.test(p)) return skel(p);
+    const forms = (NUM[+p] || []).map(skel);
+    if (!forms.length) return [];
+    const score = f => f.filter(x => target.some(t => wordOk(t, x))).length;
+    return forms.reduce((a, b) => score(b) > score(a) ? b : a);
+  });
+}
+const latin = s => normFr(s).replace(/[0-9'-]/g, '').replace(/ou/g, 'u').replace(/(.)\1/g, '$1').replace(/\s+/g, '');
+
+/** Note une tentative : ok si la phrase entendue correspond assez à la cible (ou à une de ses formes « a / b »). */
+export function speechMatch(alts, ar, lat = '') {
+  const variants = [ar.replace(/\//g, ' '), ...(ar.includes('/') ? ar.split('/') : [])].map(skel).filter(v => v.length);
+  let best = { ok: false, score: 0, heard: alts[0] || '' };
+  for (const alt of alts) {
+    if (!/[ء-ي٠-٩0-9]/.test(alt)) { // transcription en lettres latines : on compare à la lecture
+      if (lat && /[a-z]/i.test(alt)) {
+        const sc = similarity(latin(alt), latin(lat.split('/')[0])), sc2 = similarity(latin(alt), latin(lat));
+        const s = Math.max(sc, sc2);
+        if (s > best.score) best = { ok: s >= 0.6, score: s, heard: alt };
+      }
+      continue;
+    }
+    for (const v of variants) {
+      const h = heardSkel(alt, v);
+      if (!h.length) continue;
+      const a = similarity(h.join(''), v.join(''));                       // tout collé : ignore les espaces
+      const cover = v.filter(w => h.some(x => wordOk(w, x))).length / v.length; // mots retrouvés
+      const inside = h.join('').includes(v.join(''));                    // a dit la cible + autre chose
+      const s = Math.max(a, cover, inside ? 1 : 0);
+      const ok = a >= 0.6 || cover >= 0.75 || inside;
+      if (ok > best.ok || (ok === best.ok && s > best.score)) best = { ok, score: s, heard: alt };
+    }
+  }
+  return best;
+}
+
+/** Journal des dernières tentatives au micro (visible par papa, pour comprendre les refus). */
+export const micLog = {
+  get() { try { return JSON.parse(localStorage.getItem('micLog') || '[]'); } catch { return []; } },
+  add(e) { try { const l = [e, ...this.get()].slice(0, 40); localStorage.setItem('micLog', JSON.stringify(l)); } catch {} },
+  clear() { try { localStorage.removeItem('micLog'); } catch {} },
+};

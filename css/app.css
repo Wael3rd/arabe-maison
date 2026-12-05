@@ -354,3 +354,6 @@ button.day-chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer}
   font-family:var(--ar);font-size:22px;line-height:1.7;text-align:right}
 .account-box{max-width:440px;margin:18px auto 0;text-align:center;display:grid;gap:8px;justify-items:center}
 .account-box p{margin:0}
+.miclog{width:100%;border-collapse:collapse;font-size:14px}
+.miclog td,.miclog th{padding:6px 4px;border-bottom:1px solid #E5E5E5;text-align:right;vertical-align:top}
+.miclog .ar{font-size:18px}

@@ -167,7 +167,7 @@ export const stt = {
       r.lang = lang; r.interimResults = false; r.maxAlternatives = 5;
       let done = false;
       r.onresult = e => { done = true; resolve([...e.results[0]].map(a => a.transcript)); };
-      r.onerror = e => { done = true; reject(e.error || e); };
+      r.onerror = e => { done = true; if (e.error === 'no-speech' || e.error === 'aborted') resolve([]); else reject(e.error || e); };
       r.onend = () => { if (!done) resolve([]); };
       r.start();
       this.current = r;

@@ -1,5 +1,5 @@
 // Espace parent : carnet papa, éditeur de contenu, profils, réglages, publication GitHub.
-import { esc, h, md, modal, toast, ask, sha256, arWrap, sfx, cahierHtml } from './util.js';
+import { esc, h, md, modal, toast, ask, sha256, arWrap, sfx, cahierHtml, micLog } from './util.js';
 import { store, normalizeProfile } from './store.js';
 import { tts } from './tts.js';
 import { openSync } from './sync.js';
@@ -321,6 +321,7 @@ function settings(main) {
     ${sw('hearts', 'Cœurs', '5 cœurs, un de moins par erreur, un revient toutes les 30 min.')}
     ${sw('sounds', 'Sons')}
     ${sw('mic', 'Exercices de prononciation (micro)', 'Reconnaissance vocale de Chrome, ne fait jamais perdre de cœur.')}
+    <button class="btn small ghost" data-miclog style="margin:-4px 0 10px">🎤 Ce que le micro a entendu</button>
     ${sw('speakTn', 'Lire aussi le tunisien à voix haute', 'Avec la voix arabe standard : prononciation approximative.')}
     ${sw('showLat', 'Afficher la lecture en lettres latines')}
     ${sw('karaoke', 'Mode karaoké', 'Les mots s’allument au fur et à mesure de la lecture.')}
@@ -336,6 +337,20 @@ function settings(main) {
   main.querySelector('[data-testtn]').onclick = () => tts.speak('عسلامة، شنيّة أحوالك ؟');
   main.querySelector('[data-goal]').onchange = e => { s.dailyGoal = +e.target.value; store.saveSettings(); };
   main.querySelector('[data-pin]').onclick = async () => { const old = store.pinHash; store.pinHash = null; if (!(await requirePin())) { store.pinHash = old; toast('Code inchangé'); } else toast('Nouveau code enregistré'); };
+  main.querySelector('[data-miclog]').onclick = () => {
+    const l = micLog.get();
+    const rows = l.map(e => `<tr><td>${e.ok ? '✅' : '❌'}</td><td class="ar">${esc(e.target)}</td><td class="ar">${esc((e.alts || []).join(' · ') || '(rien)')}</td></tr>`).join('');
+    const m = modal(`<h2>🎤 Ce que le micro a entendu</h2>
+      <p class="muted">Les ${l.length} derniers essais sur cet appareil : le mot à lire, puis ce que la reconnaissance vocale de Chrome a écrit. Si un mot bien dit est refusé, copie ce journal et envoie-le à Claude.</p>
+      ${l.length ? `<div style="overflow:auto"><table class="miclog"><tr><th></th><th>À lire</th><th>Entendu</th></tr>${rows}</table></div>` : '<p>Aucun essai pour l’instant.</p>'}
+      <div class="row"><button class="btn ghost" data-copy>Copier</button><button class="btn ghost" data-clear>Vider</button><button class="btn" data-x>Fermer</button></div>`);
+    m.querySelector('[data-x]').onclick = () => m.close();
+    m.querySelector('[data-clear]').onclick = () => { micLog.clear(); m.close(); toast('Journal vidé'); };
+    m.querySelector('[data-copy]').onclick = async () => {
+      const txt = l.map(e => `${e.ok ? 'OK' : 'NON'} | ${e.target} | ${(e.alts || []).join(' · ')}`).join('\n');
+      try { await navigator.clipboard.writeText(txt); toast('Journal copié'); } catch { toast('Copie impossible'); }
+    };
+  };
   main.querySelector('[data-update]').onclick = async () => {
     const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); toast('Vérification faite. Relance l’appli si une version est arrivée.');
   };
