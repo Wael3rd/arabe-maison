@@ -79,6 +79,8 @@ data class Settings(
     val karaoke: Boolean = true,
     /** Animations réduites (accessibilité). */
     val reduceMotion: Boolean = false,
+    /** Taille du texte, 1.0 = normale (accessibilité). */
+    val textScale: Float = 1f,
 )
 
 /** Résumé d'une copie de sauvegarde locale. */
