@@ -105,6 +105,7 @@ object Seances {
 
 private sealed interface PathItem {
     data object Today : PathItem
+    data object Quests : PathItem
     data object Seance : PathItem
     data class Defi(val node: PathNode) : PathItem
     data class Banner(val unit: CourseUnit) : PathItem
@@ -135,6 +136,7 @@ fun PathTab(onLesson: (String) -> Unit, onPractice: () -> Unit) {
     val items = remember(c, path, todaySession) {
         buildList<PathItem> {
             add(PathItem.Today)
+            add(PathItem.Quests)
             if (todaySession != null && cur != null) add(PathItem.Seance)
             path.pending.forEach { add(PathItem.Defi(it)) }
             var k = 0
@@ -172,6 +174,9 @@ fun PathTab(onLesson: (String) -> Unit, onPractice: () -> Unit) {
         items(items, key = { keyOf(it) }) { it ->
             when (it) {
                 PathItem.Today -> TodayCard(ProfileOps.todayXp(me, today), settings.dailyGoal, hasCurrent = cur != null) { open(cur) }
+                PathItem.Quests -> io.github.wael3rd.arabemaison.ui.rewards.QuestsCard(
+                    remember(c, me, today) { io.github.wael3rd.arabemaison.domain.rewards.Quests.forDay(me, c, today, app.clock.zone(), settings.dailyGoal) },
+                )
                 PathItem.Seance -> {
                     val d = todaySession!!
                     val hasC = cur!!.unit.cahier[d.key]?.isNotEmpty() == true
@@ -230,6 +235,7 @@ private fun dayOf(d: SessionDay) = when (d) { SessionDay.MARDI -> DayOfWeek.TUES
 
 private fun keyOf(i: PathItem): Any = when (i) {
     PathItem.Today -> "today"
+    PathItem.Quests -> "quests"
     PathItem.Seance -> "seance"
     is PathItem.Defi -> "defi-" + i.node.id
     is PathItem.Banner -> "banner-" + i.unit.id
