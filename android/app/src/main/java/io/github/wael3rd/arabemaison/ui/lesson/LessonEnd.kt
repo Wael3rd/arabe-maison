@@ -80,9 +80,11 @@ fun DoneScreen(r: LessonResult, onContinue: () -> Unit) {
             if (r.heartGained) Text("❤️ +1 cœur regagné !", color = Palette.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 18.dp))
             if (r.goalHit) Text("🎉 Objectif du jour atteint !", color = Palette.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 10.dp))
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!reduce && r.streak > 0) LottieOnce(R.raw.flame, Modifier.size(36.dp), loop = true)
+                val flame = !reduce && r.streak > 0
+                if (flame) LottieOnce(R.raw.flame, Modifier.size(36.dp), loop = true)
                 Text(
-                    "🔥 Série : ${r.streak} jour${if (r.streak > 1) "s" else ""}", color = Palette.ink2, fontSize = 16.sp,
+                    (if (flame) "" else "🔥 ") + "Série : ${r.streak} jour${if (r.streak > 1) "s" else ""}",
+                    color = Palette.ink2, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 )
             }
             ChunkyButton("Continuer", onContinue, Modifier.fillMaxWidth().padding(top = 28.dp), kind = ButtonKind.GREEN)
