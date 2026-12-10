@@ -3,6 +3,17 @@ package io.github.wael3rd.arabemaison.ui.parent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.platform.LocalContext
+import io.github.wael3rd.arabemaison.reminders.Reminders
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,6 +113,7 @@ fun SettingsTab() {
             listOf(10, 20, 30, 50).forEach { n -> Chip("$n XP par jour", s.dailyGoal == n, "goal-$n") { set { it.copy(dailyGoal = n) } } }
         }
     }
+    RemindersSection(s, ::set)
     AppCard {
         ChunkyButton("Changer le code parent", { app.changePin { app.toast("Nouveau code enregistré") } }, kind = ButtonKind.GHOST, small = true, modifier = Modifier.testTag("change-pin"))
     }
@@ -136,4 +148,51 @@ private fun Chip(label: String, on: Boolean, tag: String, onClick: () -> Unit) {
             .pressable(onClick, role = Role.RadioButton).padding(horizontal = 14.dp, vertical = 10.dp).testTag(tag),
         color = if (on) Color.White else Palette.ink2, fontFamily = AppFonts.latin, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
     )
+}
+
+/** Rappels doux : réglés par le parent, désactivés par défaut. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun RemindersSection(s: Settings, set: ((Settings) -> Settings) -> Unit) {
+    val app = LocalApp.current
+    val context = LocalContext.current
+    val reminders = remember { Reminders(context.applicationContext, app.repo, app.clock) }
+    var denied by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        denied = !ok
+        set { it.copy(reminders = ok) }
+    }
+    fun toggle(on: Boolean) {
+        if (!on) { denied = false; set { it.copy(reminders = false) }; return }
+        if (reminders.canNotify()) { denied = false; set { it.copy(reminders = true) } }
+        else if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    AppCard {
+        Title("🔔 Rappels", size = 18)
+        Switch("Un petit rappel par jour", "Une notification douce à l'heure choisie, seulement si personne n'a encore appris aujourd'hui.", s.reminders, "reminders") { toggle(it) }
+        if (denied || (s.reminders && !reminders.canNotify())) Muted(
+            "Les notifications sont refusées pour l'appli. Tu peux les autoriser dans les paramètres Android de l'appareil.",
+            Modifier.padding(vertical = 4.dp).testTag("reminders-denied"), size = 13,
+        )
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Heure : %02d h %02d".format(s.reminderHour, s.reminderMinute), Modifier.weight(1f), color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            ChunkyButton("Choisir l'heure", { picker = true }, kind = ButtonKind.GHOST, small = true, modifier = Modifier.testTag("reminder-time"))
+        }
+        Switch("Annoncer les séances", "Le mardi, le jeudi et le samedi, le rappel annonce la séance avec papa.", s.seanceReminders, "seanceReminders") { v -> set { it.copy(seanceReminders = v) } }
+        ChunkyButton(
+            "🔔 Tester la notification",
+            { if (!reminders.sendTest(s)) app.toast("Autorise d'abord les notifications de l'appli") },
+            kind = ButtonKind.GHOST, small = true, modifier = Modifier.padding(top = 4.dp).testTag("reminder-test"),
+        )
+    }
+    if (picker) {
+        val tp = rememberTimePickerState(s.reminderHour, s.reminderMinute, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { picker = false },
+            confirmButton = { TextButton({ set { it.copy(reminderHour = tp.hour, reminderMinute = tp.minute) }; picker = false }) { Text("OK") } },
+            dismissButton = { TextButton({ picker = false }) { Text("Annuler") } },
+            text = { TimePicker(tp) },
+        )
+    }
 }
