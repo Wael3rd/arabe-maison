@@ -5,7 +5,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Typography
+import androidx.compose.ui.unit.sp
+import io.github.wael3rd.arabemaison.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -31,10 +37,18 @@ object Dimens {
     val buttonDepth: Dp = 5.dp
 }
 
-/** Polices : Nunito pour le latin, Noto Naskh Arabic pour l'arabe. PROVISOIRE : polices système. */
+/** Polices : Nunito (400, 700, 800, 900) pour le latin, Noto Naskh Arabic (400, 700) pour l'arabe (res/font, licence OFL). */
 object AppFonts {
-    var latin: FontFamily = FontFamily.SansSerif
-    var arabic: FontFamily = FontFamily.Serif
+    var latin: FontFamily = FontFamily(
+        Font(R.font.nunito_regular, FontWeight.Normal),
+        Font(R.font.nunito_bold, FontWeight.Bold),
+        Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
+        Font(R.font.nunito_black, FontWeight.Black),
+    )
+    var arabic: FontFamily = FontFamily(
+        Font(R.font.naskh_regular, FontWeight.Normal),
+        Font(R.font.naskh_bold, FontWeight.Bold),
+    )
 }
 
 /** Échelle du texte (réglage d'accessibilité), 1.0 = normal. */
@@ -50,6 +64,20 @@ fun AppTheme(content: @Composable () -> Unit) {
             background = Palette.bg, onBackground = Palette.ink, surface = Palette.card, onSurface = Palette.ink,
             error = Palette.red, outline = Palette.line,
         ),
+        typography = appTypography(),
         content = content,
+    )
+}
+
+private fun appTypography(): Typography {
+    val base = Typography()
+    fun t(s: TextStyle) = s.copy(fontFamily = AppFonts.latin)
+    return Typography(
+        displayLarge = t(base.displayLarge), displayMedium = t(base.displayMedium), displaySmall = t(base.displaySmall),
+        headlineLarge = t(base.headlineLarge), headlineMedium = t(base.headlineMedium), headlineSmall = t(base.headlineSmall),
+        titleLarge = t(base.titleLarge.copy(fontWeight = FontWeight.Black)), titleMedium = t(base.titleMedium.copy(fontWeight = FontWeight.ExtraBold)),
+        titleSmall = t(base.titleSmall.copy(fontWeight = FontWeight.Bold)),
+        bodyLarge = t(base.bodyLarge.copy(fontSize = 17.sp)), bodyMedium = t(base.bodyMedium.copy(fontSize = 15.sp)), bodySmall = t(base.bodySmall),
+        labelLarge = t(base.labelLarge.copy(fontWeight = FontWeight.ExtraBold)), labelMedium = t(base.labelMedium), labelSmall = t(base.labelSmall),
     )
 }
