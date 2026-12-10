@@ -33,17 +33,29 @@ interface AppDao {
     @Insert
     suspend fun insertBackup(row: BackupRow): Long
 
-    @Query("DELETE FROM backups WHERE id NOT IN (SELECT id FROM backups ORDER BY id DESC LIMIT :keep)")
+    /** Rotation : garde les [keep] copies ordinaires les plus récentes ; une copie protégée (keep = 1) n'est jamais supprimée ici. */
+    @Query("DELETE FROM backups WHERE keep = 0 AND id NOT IN (SELECT id FROM backups WHERE keep = 0 ORDER BY id DESC LIMIT :keep)")
     suspend fun trimBackups(keep: Int)
 
     @Query("SELECT id, `at`, reason, profileCount, summary FROM backups ORDER BY `at` DESC, id DESC")
     fun observeBackups(): Flow<List<BackupInfo>>
+
+    @Query("SELECT id FROM backups WHERE keep = 1")
+    fun observeKeptBackups(): Flow<List<Long>>
 
     @Query("SELECT json FROM backups WHERE id = :id")
     suspend fun backupJson(id: Long): String?
 
     @Query("SELECT COUNT(*) FROM backups")
     suspend fun backupCount(): Int
+
+    /** La copie a été restaurée : elle redevient ordinaire (la rotation pourra la retirer). */
+    @Query("UPDATE backups SET keep = 0 WHERE id = :id")
+    suspend fun releaseBackup(id: Long)
+
+    /** Suppression demandée explicitement par le parent. */
+    @Query("DELETE FROM backups WHERE id = :id")
+    suspend fun deleteBackup(id: Long)
 
     // ---- quarantaine ----
     @Insert

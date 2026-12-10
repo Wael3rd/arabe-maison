@@ -44,11 +44,14 @@ class FakeContentRepo(var broken: Boolean = false) : ContentRepository {
 
 class FakeAccount(override val configured: Boolean = false) : AccountService {
     override val status: MutableStateFlow<SyncStatus> = MutableStateFlow(SyncStatus())
+    /** Réponse de signOut(force = false). */
+    var signOutResult: SignOutResult = SignOutResult.Done
+    var setAsideCalls = 0
     override fun start() {}
     override suspend fun signIn(activity: Activity) = SignInResult.Cancelled
     override suspend fun syncNow() = status.value
-    override suspend fun signOut(force: Boolean) = SignOutResult.Done
-    override suspend fun setAsideLocalProfilesForNewAccount() {}
+    override suspend fun signOut(force: Boolean) = if (force) SignOutResult.Done else signOutResult
+    override suspend fun setAsideLocalProfilesForNewAccount() { setAsideCalls++ }
     override suspend fun reauthenticate(activity: Activity) = false
 }
 
@@ -67,8 +70,11 @@ class FakeLog : DiagnosticsLog {
     override suspend fun exportText() = list.value.joinToString("\n") { "${it.level} ${it.message}" }
 }
 
-class TestEnv(val clock: FixedClock = FixedClock(), configured: Boolean = false) {
-    val repo = InMemoryProgressRepository(clock, "dtest")
+class TestEnv(
+    val clock: FixedClock = FixedClock(),
+    configured: Boolean = false,
+    val repo: InMemoryProgressRepository = InMemoryProgressRepository(clock, "dtest"),
+) {
     val contentRepo = FakeContentRepo()
     val account = FakeAccount(configured)
     val speaker = FakeSpeaker()

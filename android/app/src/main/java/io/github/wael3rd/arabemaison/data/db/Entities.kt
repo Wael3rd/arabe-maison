@@ -1,5 +1,6 @@
 package io.github.wael3rd.arabemaison.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -14,11 +15,16 @@ data class ProfileRow(
     val dirty: Boolean,
 )
 
-/** Clé-valeur : deviceId, currentId, pinHash, pinAt, gone, settings, syncedOnce, accountUid, goneDirty, lastDailyBackup. */
+/** Clé-valeur : deviceId, currentId, pinHash, pinAt, gone, settings, syncedOnce, accountUid, goneDirty, lastDailyBackup, lastExportAt. */
 @Entity(tableName = "kv")
 data class KvRow(@PrimaryKey val key: String, val value: String)
 
-/** Copie de sauvegarde : [json] = ProfileCodec.encodeExport. */
+/**
+ * Copie de sauvegarde : [json] = ProfileCodec.encodeExport (avec le compte des profils au moment de la copie).
+ * [keep] (version 2 de la base) : la copie contient des progrès pas encore envoyés au compte (déconnexion forcée,
+ * profils mis de côté). La rotation ne la supprime jamais ; elle redevient ordinaire une fois restaurée, et seul
+ * le parent peut la supprimer.
+ */
 @Entity(tableName = "backups")
 data class BackupRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -27,6 +33,7 @@ data class BackupRow(
     val json: String,
     val profileCount: Int,
     val summary: String,
+    @ColumnInfo(defaultValue = "0") val keep: Boolean = false,
 )
 
 /** Donnée illisible mise de côté, jamais supprimée automatiquement. */

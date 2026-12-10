@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -45,15 +46,20 @@ import kotlin.random.Random
  *   (on compare toujours l'état voulu à ce qui est réellement sur le disque, pas au dernier essai) ;
  * - **lecture tolérante** : une donnée illisible est copiée en quarantaine et n'est jamais écrasée ni supprimée
  *   (une ligne de profil illisible n'est jamais touchée) ;
- * - **copies tournantes** (40) avant toute opération destructive et une fois par jour ;
+ * - **copies tournantes** (40) avant toute opération destructive et une fois par jour ; une copie qui contient des
+ *   progrès non envoyés (déconnexion forcée, mise de côté) est protégée de la rotation jusqu'à sa restauration ;
+ * - chaque copie et chaque export complet disent à quel compte appartenaient les profils ;
  * - si la base ne peut pas être lue du tout, rien n'est écrit (on ne recouvre pas ce qu'on n'a pas pu lire) :
- *   [AppState.loaded] reste faux, [AppState.storageError] explique, et [load] peut être relancé.
+ *   [AppState.loaded] reste faux, [AppState.storageError] explique, et [load] peut être relancé ;
+ * - une base arrivée d'une autre installation (sans [marker] assorti) prend un nouvel identifiant d'appareil.
  */
 class RoomProgressRepository(
     private val db: AppDatabase,
     private val clock: AppClock,
     private val log: DiagnosticsLog,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Marqueur hors sauvegarde et hors transfert ; null : pas de contrôle (tests qui ne s'en occupent pas). */
+    private val marker: InstallMarker? = null,
 ) : ProgressRepository {
 
     private val dao = db.dao()
@@ -69,7 +75,11 @@ class RoomProgressRepository(
     private var sync = SyncLocalState(emptyList(), emptyMap(), null, null, 0, "", emptySet(), null, emptySet(), false)
     private var settings = Settings()
     private var lastDaily = ""
+    private var lastExport = 0L
     private var storageError: String? = null
+    /** Identifiant à écrire dans le marqueur d'installation dès qu'il est sur le disque. */
+    private var markerPending: String? = null
+    private val _lastExport = MutableStateFlow(0L)
 
     /** Ce qui est réellement sur le disque (dernier état connu écrit ou lu). */
     private val diskProfiles = HashMap<String, ProfileRow>()
@@ -137,13 +147,15 @@ class RoomProgressRepository(
         }
         settings = parsed("settings", Settings()) { ProfileCodec.json.decodeFromString<Settings>(it) }
         lastDaily = kv["lastDailyBackup"] ?: ""
+        lastExport = kv["lastExportAt"]?.toLongOrNull() ?: 0L
+        val (deviceId, ownProfiles) = checkInstallation(kv["deviceId"]?.takeIf { it.isNotBlank() }, profiles)
         sync = SyncLocalState(
-            profiles = profiles,
+            profiles = ownProfiles,
             gone = gone,
             currentId = kv["currentId"]?.takeIf { it.isNotEmpty() },
             pinHash = kv["pinHash"]?.takeIf { it.isNotEmpty() },
             pinAt = kv["pinAt"]?.toLongOrNull() ?: 0L,
-            deviceId = kv["deviceId"]?.takeIf { it.isNotBlank() } ?: newDeviceId(),
+            deviceId = deviceId,
             syncedOnce = synced,
             accountUid = kv["accountUid"]?.takeIf { it.isNotEmpty() },
             dirtyIds = dirty,
@@ -155,6 +167,36 @@ class RoomProgressRepository(
         publish()
         return true
     }
+
+    /**
+     * Identifiant d'appareil de cette installation. Si la base a un identifiant mais que le marqueur d'installation
+     * ne le confirme pas, la base vient d'ailleurs (transfert de téléphone, copie de fichiers) ou d'une version
+     * d'avant le marqueur : on ne peut pas savoir si un autre appareil écrit encore sous cet identifiant. On en prend
+     * donc un nouveau, et le compteur `mine` de chaque profil passe sous l'ancien identifiant (`dev[ancien]`).
+     * Les totaux ne bougent pas ; dans le compte, ce compteur se fusionne par maximum avec celui de l'appareil
+     * d'origine (même historique, compté une fois) et les nouveaux progrès d'ici s'ajoutent sous le nouvel identifiant.
+     */
+    private fun checkInstallation(stored: String?, profiles: List<Profile>): Pair<String, List<Profile>> {
+        markerPending = null
+        val id = stored ?: newDeviceId()
+        val m = marker ?: return id to profiles
+        val installed = try { m.read() } catch (e: Exception) {
+            // Illisible n'est pas absent : on garde l'identifiant (sinon chaque démarrage en changerait).
+            log.add("erreur", "marqueur d'installation illisible : ${e.describe()}")
+            return id to profiles
+        }
+        if (installed == id) return id to profiles
+        if (stored == null) { markerPending = id; return id to profiles }
+        var fresh = newDeviceId()
+        while (fresh == stored) fresh = newDeviceId()
+        log.add("info", "base venue d'une autre installation : nouvel identifiant d'appareil $fresh, compteurs gardés sous $stored")
+        markerPending = fresh
+        return fresh to profiles.map { handOver(it, stored) }
+    }
+
+    private fun handOver(p: Profile, oldId: String): Profile =
+        if (p.mine == Counter()) p
+        else p.copy(mine = Counter(), dev = p.dev + (oldId to SyncMerge.maxCounter(p.dev[oldId], p.mine)))
 
     // ======================================================================== écriture
 
@@ -218,6 +260,38 @@ class RoomProgressRepository(
 
     override fun backups(): Flow<List<BackupInfo>> = dao.observeBackups()
 
+    override fun keptBackups(): Flow<Set<Long>> = dao.observeKeptBackups().map { it.toSet() }
+
+    override suspend fun deleteBackup(backupId: Long) = withContext(io) {
+        mutex.withLock {
+            try { dao.deleteBackup(backupId) } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                log.add("erreur", "suppression de la copie $backupId : ${e.describe()}")
+                throw e
+            }
+            log.add("info", "copie $backupId supprimée par le parent")
+        }
+    }
+
+    override suspend fun backupFromOtherAccount(backupId: Long): Boolean = withContext(io) {
+        mutex.withLock {
+            if (!loadLocked()) return@withLock false
+            val json = try { dao.backupJson(backupId) } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                null
+            }
+            json != null && isOtherAccount(ProfileCodec.decodeImport(json).accountUid)
+        }
+    }
+
+    override suspend fun fileFromOtherAccount(text: String): Boolean = withContext(io) {
+        mutex.withLock { loadLocked() && isOtherAccount(ProfileCodec.decodeImport(text).accountUid) }
+    }
+
+    /** Une copie ou un fichier d'un compte, alors que les profils de l'appareil sont rattachés à un autre. */
+    private fun isOtherAccount(fileAccount: String?) =
+        fileAccount != null && sync.accountUid != null && fileAccount != sync.accountUid
+
     override suspend fun backupNow(reason: String): Long = withContext(io) {
         mutex.withLock {
             if (!loadLocked()) return@withLock -1L
@@ -238,7 +312,13 @@ class RoomProgressRepository(
                     log.add("erreur", "lecture de la copie $backupId : ${e.describe()}")
                     null
                 }
-                if (json == null) ImportResult(0, 0, 0, 1) else importLocked(json, "avant restauration")
+                if (json == null) ImportResult(0, 0, 0, 1) else importLocked(json, "avant restauration").also { r ->
+                    // Restaurée et écrite : la copie redevient ordinaire (ses progrès sont de nouveau « à envoyer »).
+                    if (r.total > 0 && storageError == null) try { dao.releaseBackup(backupId) } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        log.add("erreur", "copie $backupId : ${e.describe()}")
+                    }
+                }
             }
         }
         if (result.total > 0) _changes.tryEmit(Unit)
@@ -250,16 +330,20 @@ class RoomProgressRepository(
     override suspend fun exportProfileJson(profileId: String): String = withContext(io) {
         mutex.withLock {
             check(loadLocked()) { "Stockage local illisible" }
-            ProfileCodec.encodeLocalString(sync.profiles.first { it.id == profileId })
+            ProfileCodec.encodeProfileFile(sync.profiles.first { it.id == profileId }, sync.deviceId)
         }
     }
 
     override suspend fun exportAllJson(): String = withContext(io) {
         mutex.withLock {
             check(loadLocked()) { "Stockage local illisible" }
-            ProfileCodec.encodeExport(sync.profiles, sync.deviceId, clock.now())
+            ProfileCodec.encodeExport(sync.profiles, sync.deviceId, clock.now(), sync.accountUid)
         }
     }
+
+    override val lastExportAt: StateFlow<Long> = _lastExport.asStateFlow()
+
+    override suspend fun noteExported() = commit(notify = false) { s -> lastExport = clock.now(); s }
 
     override suspend fun importJson(text: String): ImportResult {
         val result = withContext(io) {
@@ -285,7 +369,10 @@ class RoomProgressRepository(
         var list = sync.profiles
         var dirty = sync.dirtyIds
         for (p in file.profiles) {
-            val key = file.deviceId ?: ("pwa-" + p.id)
+            // Compteur `mine` du fichier : sous l'appareil d'origine si le fichier le dit, sinon sous une clé fixe par
+            // profil (fichier de la PWA). Un `mine` vide (fichier de l'appli : ses compteurs sont déjà sous leur vraie
+            // clé dans `dev`) n'apporte rien : pas de compteur inventé.
+            val key = file.deviceId ?: if (p.mine == Counter()) sync.deviceId else "pwa-" + p.id
             val before = list.associateBy { it.id }
             val gone = sync.gone
             // Id de remplacement déterministe : restaurer deux fois retombe sur le même profil.
@@ -303,7 +390,10 @@ class RoomProgressRepository(
             }
             dirty = dirty + list.filter { before[it.id] != it }.map { it.id }
         }
-        sync = normalize(sync.copy(profiles = list, dirtyIds = dirty))
+        // Profils sans compte + fichier d'un compte : ils deviennent ceux de ce compte. Une connexion à un autre
+        // compte le verra (profils d'un autre compte, mise de côté) au lieu de les y mélanger en silence.
+        val owner = sync.accountUid ?: file.accountUid
+        sync = normalize(sync.copy(profiles = list, dirtyIds = dirty, accountUid = owner))
         flush()
         publish()
         return ImportResult(added, merged, renamed, 0)
@@ -329,8 +419,18 @@ class RoomProgressRepository(
         s.copy(dirtyIds = s.dirtyIds - ok)
     }
 
-    override suspend fun clearProfilesAfterBackup(reason: String) = commit(backupReason = reason, notify = false) {
-        it.copy(profiles = emptyList(), gone = emptyMap(), currentId = null, accountUid = null, dirtyIds = emptySet(), goneDirty = false)
+    override suspend fun clearProfilesAfterBackup(reason: String) {
+        withContext(io) {
+            mutex.withLock {
+                if (!loadLocked()) return@withLock
+                // Des progrès pas encore dans le compte : la copie en est la seule trace, la rotation ne la retire pas.
+                queueBackup(reason, keep = sync.profiles.any { it.id in sync.dirtyIds })
+                lastDaily = Dates.key(clock.today())
+                sync = normalize(sync.copy(profiles = emptyList(), gone = emptyMap(), currentId = null, accountUid = null, dirtyIds = emptySet(), goneDirty = false))
+                flush()
+                publish()
+            }
+        }
     }
 
     // ======================================================================== internes (sous verrou)
@@ -346,16 +446,18 @@ class RoomProgressRepository(
             pinHash = sync.pinHash, pinAt = sync.pinAt, gone = sync.gone, dirtyIds = sync.dirtyIds,
             storageError = storageError,
         )
+        _lastExport.value = lastExport
     }
 
-    private fun queueBackup(reason: String) {
+    private fun queueBackup(reason: String, keep: Boolean = false) {
         val now = clock.now()
         val profiles = sync.profiles
         pendingBackups += BackupRow(
             at = now, reason = reason,
-            json = ProfileCodec.encodeExport(profiles, sync.deviceId, now),
+            json = ProfileCodec.encodeExport(profiles, sync.deviceId, now, sync.accountUid),
             profileCount = profiles.size,
             summary = profiles.joinToString { "${it.name} ${it.xp} XP" },
+            keep = keep,
         )
     }
 
@@ -395,6 +497,7 @@ class RoomProgressRepository(
         sync.accountUid?.let { put("accountUid", it) }
         put("goneDirty", sync.goneDirty.toString())
         if (lastDaily.isNotEmpty()) put("lastDailyBackup", lastDaily)
+        if (lastExport > 0) put("lastExportAt", lastExport.toString())
     }
 
     /**
@@ -412,6 +515,7 @@ class RoomProgressRepository(
         val quarantined = pendingQuarantine.toList()
         if (upsertP.isEmpty() && deleteP.isEmpty() && upsertK.isEmpty() && deleteK.isEmpty() && backups.isEmpty() && quarantined.isEmpty()) {
             storageError = null
+            writeMarkerIfDue()
             return@withContext true
         }
         try {
@@ -433,6 +537,7 @@ class RoomProgressRepository(
             pendingBackups.removeAll(backups.toSet()); pendingQuarantine.removeAll(quarantined.toSet())
             if (backups.isNotEmpty()) lastBackupId = lastId
             storageError = null
+            writeMarkerIfDue()
             true
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -440,6 +545,19 @@ class RoomProgressRepository(
                 "elle sera réécrite au prochain enregistrement. Ne ferme pas l'appli et préviens un parent."
             log.add("erreur", "écriture de la base : ${e.describe()}")
             false
+        }
+    }
+
+    /** Le marqueur n'est posé qu'une fois l'identifiant écrit dans la base (sinon un échec d'écriture le contredirait). */
+    private fun writeMarkerIfDue() {
+        val id = markerPending ?: return
+        val m = marker ?: return
+        if (diskKv["deviceId"] != id) return
+        try {
+            m.write(id)
+            markerPending = null
+        } catch (e: Exception) {
+            log.add("erreur", "marqueur d'installation : ${e.describe()}")
         }
     }
 

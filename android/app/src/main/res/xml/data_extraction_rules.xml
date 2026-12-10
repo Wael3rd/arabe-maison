@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 et plus : rien ne part dans la sauvegarde Google ni dans le transfert de téléphone à téléphone.
+
+  Pourquoi : la base contient l'identifiant d'appareil qui range les XP dans le compte famille. Copiée sur un
+  nouveau téléphone, elle donnerait deux appareils sous le même identifiant ; le compte les fusionne par maximum
+  et des XP se perdent. La progression suit le compte Google (ou un fichier exporté), pas la copie de l'appli.
+  Défense en plus : un marqueur dans noBackupFilesDir (jamais copié) fait changer d'identifiant une base venue
+  d'ailleurs (RoomProgressRepository.checkInstallation).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

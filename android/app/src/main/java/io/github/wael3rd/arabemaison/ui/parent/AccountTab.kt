@@ -38,6 +38,7 @@ import io.github.wael3rd.arabemaison.ui.theme.Palette
 fun AccountTab() {
     val app = LocalApp.current
     val st by app.account.status.collectAsState()
+    val local by app.state.collectAsState()
     val signIn = rememberSignIn()
     var confirmOut by remember { mutableStateOf(false) }
     var needs by remember { mutableStateOf<List<String>?>(null) }
@@ -51,10 +52,11 @@ fun AccountTab() {
         }
         return
     }
-    st.mismatchAccount?.let { other ->
+    // Jamais l'identifiant brut du compte : le parent ne le reconnaîtrait pas.
+    if (st.mismatchAccount != null) {
         AppCard(background = Palette.redLight, border = Palette.red, modifier = Modifier.testTag("mismatch")) {
             Text("⚠️ Ces profils appartiennent à un autre compte", color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 16.sp)
-            Muted("Les profils de cet appareil viennent d'un autre compte Google ($other). Pour ne rien mélanger, mets-les de côté : une copie est gardée et rien n'est perdu.", Modifier.padding(vertical = 6.dp), size = 14)
+            Muted("Les profils de cet appareil viennent d'un autre compte Google que celui qui est connecté. Pour ne rien mélanger, mets-les de côté : une copie est gardée et rien n'est perdu.", Modifier.padding(vertical = 6.dp), size = 14)
             ChunkyButton("Mettre ces profils de côté", { confirmAside = true }, kind = ButtonKind.RED, small = true, modifier = Modifier.testTag("set-aside"))
         }
     }
@@ -98,18 +100,31 @@ fun AccountTab() {
     )
     needs?.let { names ->
         AppDialog({ needs = null }) {
-            Title("Des progrès ne sont pas encore partis", size = 20)
-            Muted("Ces profils ont des progrès pas encore envoyés au compte : ${names.joinToString(", ")}.")
-            Muted("Le plus sûr est d'attendre la synchro. Si tu te déconnectes quand même, une copie de sauvegarde est gardée (onglet Sauvegardes) : rien n'est perdu.")
+            Title(if (names.isEmpty()) "Un changement n'est pas encore parti" else "Des progrès ne sont pas encore partis", size = 20)
+            if (names.isEmpty()) {
+                // Rien à envoyer côté progrès : seule une suppression de profil attend encore le compte.
+                Muted("La suppression d'un profil, faite sur cet appareil, n'est pas encore arrivée dans le compte.", Modifier.testTag("needs-text"))
+                Muted("Le plus sûr est d'attendre la synchro. Si tu te déconnectes quand même, aucun progrès n'est perdu, mais ce profil pourra réapparaître à la prochaine connexion.")
+            } else {
+                Muted("Ces profils ont des progrès pas encore envoyés au compte : ${names.joinToString(", ")}.", Modifier.testTag("needs-text"))
+                Muted("Le plus sûr est d'attendre la synchro. Si tu te déconnectes quand même, ces progrès sont gardés dans une copie protégée (onglet Sauvegardes) qui ne s'efface pas toute seule : rien n'est perdu.")
+            }
             DialogButtons {
                 ChunkyButton("Attendre", { needs = null; app.launch { app.account.syncNow() } }, small = true)
                 ChunkyButton("Se déconnecter quand même", { needs = null; app.launch { app.account.signOut(true); app.toast("Déconnecté, copie gardée") } }, kind = ButtonKind.RED, small = true, modifier = Modifier.testTag("force-sign-out"))
             }
         }
     }
-    if (confirmAside) ConfirmDialog(
-        "Mettre ces profils de côté ?", "Les profils de cet appareil quittent la liste (une copie est gardée dans Sauvegardes), puis le compte connecté est utilisé.",
-        okText = "Mettre de côté", danger = true, onDismiss = { confirmAside = false },
-        onConfirm = { confirmAside = false; app.launch { app.account.setAsideLocalProfilesForNewAccount(); app.toast("Profils mis de côté") } },
-    )
+    if (confirmAside) {
+        // Comme pour la déconnexion : des progrès pas encore arrivés dans leur compte se disent avant de partir.
+        val unsent = local.profiles.filter { it.id in local.dirtyIds }.map { it.name }
+        ConfirmDialog(
+            if (unsent.isEmpty()) "Mettre ces profils de côté ?" else "Des progrès ne sont pas encore partis",
+            if (unsent.isEmpty()) "Les profils de cet appareil quittent la liste (une copie est gardée dans Sauvegardes), puis le compte connecté est utilisé."
+            else "Ces profils ont des progrès pas encore arrivés dans leur compte : ${unsent.joinToString(", ")}. Si tu les mets de côté, " +
+                "ces progrès sont gardés dans une copie protégée (onglet Sauvegardes) qui ne s'efface pas toute seule : reconnecte l'autre compte, puis restaure-la pour les y envoyer.",
+            okText = if (unsent.isEmpty()) "Mettre de côté" else "Mettre de côté quand même", danger = true, onDismiss = { confirmAside = false },
+            onConfirm = { confirmAside = false; app.launch { app.account.setAsideLocalProfilesForNewAccount(); app.toast("Profils mis de côté") } },
+        )
+    }
 }

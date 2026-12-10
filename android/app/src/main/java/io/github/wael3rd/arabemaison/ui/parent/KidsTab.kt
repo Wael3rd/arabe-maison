@@ -64,6 +64,8 @@ fun KidsTab() {
     val ctx = LocalContext.current
     var exportJob by remember { mutableStateOf<(suspend () -> String)?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
+    /** Fichier d'un autre compte, en attente de la confirmation du parent. */
+    var otherAccountFile by remember { mutableStateOf<String?>(null) }
 
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         val job = exportJob; exportJob = null
@@ -71,6 +73,7 @@ fun KidsTab() {
             runCatching {
                 val text = job()
                 withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) } }
+                runCatching { app.repo.noteExported() } // pour le rappel « sans compte » de l'espace parent
             }.onSuccess { app.toast("Fichier enregistré") }.onFailure { app.log.add("error", "Export : ${it.message}"); result = "L'export a échoué : ${it.message}" }
         }
     }
@@ -78,8 +81,8 @@ fun KidsTab() {
         if (uri != null) app.launch {
             runCatching {
                 val text = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) } }
-                app.repo.importJson(text)
-            }.onSuccess { result = describe(it) }.onFailure { app.log.add("error", "Import : ${it.message}"); result = "Fichier illisible : rien n'a été modifié." }
+                if (app.repo.fileFromOtherAccount(text)) { otherAccountFile = text; null } else app.repo.importJson(text)
+            }.onSuccess { r -> if (r != null) result = describe(r) }.onFailure { app.log.add("error", "Import : ${it.message}"); result = "Fichier illisible : rien n'a été modifié." }
         }
     }
 
@@ -88,11 +91,21 @@ fun KidsTab() {
     AppCard {
         Text("Fichiers de progression", color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 16.sp)
         Muted("Importe un fichier de la version web ou de cette appli : les profils sont fusionnés, rien n'est écrasé (une copie est faite avant).", Modifier.padding(vertical = 6.dp), size = 14)
-        Muted("Si la version web était connectée à un compte Google, n'importe pas : connecte-toi ici avec le même compte (onglet Compte), la progression arrive toute seule et les XP ne sont pas comptés deux fois.", Modifier.padding(bottom = 6.dp), size = 14)
+        Muted("Si la version web est connectée à un compte Google, ou si tu comptes l'y connecter un jour, n'importe pas son fichier : connecte-toi plutôt ici avec ce même compte (onglet 👤 Compte), la progression arrive toute seule et les XP ne sont pas comptés deux fois.", Modifier.padding(bottom = 6.dp).testTag("import-web-warning"), size = 14)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ChunkyButton("⬆️ Importer", { open.launch(arrayOf("*/*")) }, kind = ButtonKind.GHOST, small = true, modifier = Modifier.testTag("import"))
             ChunkyButton("⬇️ Tout exporter", { exportJob = { app.repo.exportAllJson() }; create.launch("arabe-maison-tout.json") }, kind = ButtonKind.GHOST, small = true, modifier = Modifier.testTag("export-all"))
         }
+    }
+    otherAccountFile?.let { text ->
+        ConfirmDialog(
+            "Fichier d'un autre compte", "Ce fichier a été exporté quand ses profils appartenaient à un autre compte Google que celui de cet appareil. L'importer ajoute ses profils au compte d'ici.",
+            okText = "Importer quand même", danger = true, onDismiss = { otherAccountFile = null },
+            onConfirm = {
+                otherAccountFile = null
+                app.launch { runCatching { app.repo.importJson(text) }.onSuccess { result = describe(it) }.onFailure { app.log.add("error", "Import : ${it.message}"); result = "Fichier illisible : rien n'a été modifié." } }
+            },
+        )
     }
     result?.let { InfoDialog("Résultat", it, { result = null }) }
 }

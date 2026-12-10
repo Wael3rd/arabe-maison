@@ -141,7 +141,8 @@ class RoomProgressRepositoryTest {
         val d = device()
         d.repo.importJson(fixture("sauvegarde-un-profil.json"))
         val p = d.repo.state.value.profiles.single()
-        assertThat(d.repo.exportProfileJson(p.id)).isEqualTo(ProfileCodec.encodeLocalString(p))
+        // Format local de la PWA ; le compteur de l'appareil est rangé sous son identifiant (mine vide).
+        assertThat(d.repo.exportProfileJson(p.id)).isEqualTo(ProfileCodec.encodeProfileFile(p, d.repo.deviceId()))
         // et le fichier se réimporte sans perte sur un autre appareil
         val e = device("b.db")
         e.repo.importJson(d.repo.exportProfileJson(p.id))

@@ -92,6 +92,26 @@ object ProfileCodec {
     fun encodeRemoteString(p: Profile, deviceId: String): String =
         json.encodeToString(JsonObject.serializer(), encodeRemote(p, deviceId))
 
+    /**
+     * Profil pour un fichier exporté ou une copie de sauvegarde : format local de la PWA (mêmes clés, rien en plus),
+     * mais le compteur de cet appareil est rangé sous sa vraie clé `dev[deviceId]` et `mine` est vide.
+     *
+     * Ainsi le fichier dit à qui appartient chaque XP : réimporté ici, sur un autre appareil du même compte ou dans
+     * la PWA (normalizeProfile garde un `mine` présent, même vide), chaque compteur se fusionne par maximum avec
+     * celui du même appareil au lieu de s'additionner sous une clé inventée. Les totaux (`xp`, `days`, `weeks`)
+     * restent ceux du profil.
+     */
+    fun encodePortable(p: Profile, deviceId: String): JsonObject = JsonObject(buildMap {
+        putKnown(p)
+        put("mine", encodeCounter(Counter()))
+        put("dev", JsonObject((p.dev + (deviceId to p.mine)).mapValues { encodeCounter(it.value) }))
+        p.extra.forEach { (k, v) -> if (k !in KNOWN_KEYS) put(k, v) }
+    })
+
+    /** Fichier d'un seul profil (bouton « Exporter ») : le profil seul, comme « Sauvegarder la progression » de la PWA. */
+    fun encodeProfileFile(p: Profile, deviceId: String): String =
+        json.encodeToString(JsonObject.serializer(), encodePortable(p, deviceId))
+
     private fun MutableMap<String, JsonElement>.putKnown(p: Profile) {
         put("id", JsonPrimitive(p.id))
         put("name", JsonPrimitive(p.name))
@@ -122,8 +142,12 @@ object ProfileCodec {
         "xp" to JsonPrimitive(c.xp), "days" to intMapJson(c.days), "weeks" to intMapJson(c.weeks),
     ))
 
-    /** Contenu d'un fichier d'import. [deviceId] : appareil d'origine si le fichier le dit. */
-    data class ImportFile(val deviceId: String?, val profiles: List<Profile>)
+    /**
+     * Contenu d'un fichier d'import. [deviceId] : appareil d'origine si le fichier le dit.
+     * [accountUid] : compte famille auquel appartenaient les profils au moment de l'export ou de la copie
+     * (null : pas de compte, ou fichier qui ne le dit pas).
+     */
+    data class ImportFile(val deviceId: String?, val profiles: List<Profile>, val accountUid: String? = null)
 
     /**
      * Lit un fichier d'import : un profil seul (export « Sauvegarder la progression » de la PWA),
@@ -132,9 +156,13 @@ object ProfileCodec {
     fun decodeImport(text: String): ImportFile {
         val root = runCatching { json.parseToJsonElement(text) }.getOrNull() ?: return ImportFile(null, emptyList())
         var deviceId: String? = null
+        var accountUid: String? = null
         val items: List<JsonElement> = when (root) {
             is JsonArray -> root
-            is JsonObject -> (root["profiles"] as? JsonArray)?.also { deviceId = root.str("deviceId") } ?: listOf(root)
+            is JsonObject -> (root["profiles"] as? JsonArray)?.also {
+                deviceId = root.str("deviceId")
+                accountUid = root.str("accountUid")?.takeIf { it.isNotBlank() }
+            } ?: listOf(root)
             else -> emptyList()
         }
         val profiles = items.mapNotNull { el ->
@@ -142,18 +170,23 @@ object ProfileCodec {
             // Même contrôle que la PWA (parent.js) : un vrai profil a un id et des mots.
             if ((el as JsonObject)["words"] !is JsonObject) null else p
         }
-        return ImportFile(deviceId, profiles)
+        return ImportFile(deviceId, profiles, accountUid)
     }
 
-    /** Export complet (sauvegarde de tous les profils), relisible par [decodeImport]. */
-    fun encodeExport(profiles: List<Profile>, deviceId: String, at: Long): String =
-        json.encodeToString(JsonObject.serializer(), JsonObject(mapOf(
-            "format" to JsonPrimitive("arabe-maison-export"),
-            "version" to JsonPrimitive(1),
-            "deviceId" to JsonPrimitive(deviceId),
-            "at" to JsonPrimitive(at),
-            "profiles" to JsonArray(profiles.map(::encodeLocal)),
-        )))
+    /**
+     * Export complet (« Tout exporter », copies de sauvegarde), relisible par [decodeImport]. Les profils sont au
+     * format [encodePortable]. [accountUid] (compte des profils au moment de l'export, absent sans compte) est un
+     * champ du fichier, jamais du profil. La PWA n'importe pas ce fichier (elle attend un profil seul).
+     */
+    fun encodeExport(profiles: List<Profile>, deviceId: String, at: Long, accountUid: String? = null): String =
+        json.encodeToString(JsonObject.serializer(), JsonObject(buildMap {
+            put("format", JsonPrimitive("arabe-maison-export"))
+            put("version", JsonPrimitive(1))
+            put("deviceId", JsonPrimitive(deviceId))
+            if (accountUid != null) put("accountUid", JsonPrimitive(accountUid))
+            put("at", JsonPrimitive(at))
+            put("profiles", JsonArray(profiles.map { encodePortable(it, deviceId) }))
+        }))
 
     // ---- lecture tolérante ----
     private fun intMapJson(m: Map<String, Int>) = JsonObject(m.mapValues { JsonPrimitive(it.value) })

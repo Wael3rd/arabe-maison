@@ -40,18 +40,25 @@ import io.github.wael3rd.arabemaison.ui.common.formatDateTime
 import io.github.wael3rd.arabemaison.ui.theme.AppFonts
 import io.github.wael3rd.arabemaison.ui.theme.Palette
 
-/** Sauvegardes locales : liste, restauration (fusion, jamais à l'aveugle), copie manuelle. */
+/**
+ * Sauvegardes locales : liste, restauration (fusion, jamais à l'aveugle ; confirmation si la copie vient d'un autre
+ * compte), copie manuelle, copies protégées (progrès non envoyés) que seul le parent peut supprimer.
+ */
 @Composable
 fun BackupsTab() {
     val app = LocalApp.current
     val backups by remember { app.repo.backups() }.collectAsState(emptyList())
+    val kept by remember { app.repo.keptBackups() }.collectAsState(emptySet())
     var toRestore by remember { mutableStateOf<BackupInfo?>(null) }
+    var restoreFromOtherAccount by remember { mutableStateOf(false) }
+    var toDelete by remember { mutableStateOf<BackupInfo?>(null) }
     var result by remember { mutableStateOf<ImportResult?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
 
     AppCard {
         Title("🗂️ Copies de sauvegarde", size = 20)
-        Muted("L'appli garde des copies de la progression : une fois par jour, et juste avant toute remise à zéro, suppression, restauration, import ou déconnexion.", Modifier.padding(vertical = 6.dp), size = 14)
+        Muted("L'appli garde des copies de la progression : une fois par jour, et juste avant toute remise à zéro, suppression, restauration, import ou déconnexion. " +
+            "Les 40 dernières sont gardées ; une copie qui contient des progrès pas encore envoyés au compte est gardée jusqu'à ce que tu la restaures.", Modifier.padding(vertical = 6.dp), size = 14)
         ChunkyButton("Faire une copie maintenant", { app.launch { runCatching { app.repo.backupNow("manuelle") }.onSuccess { app.toast("Copie faite") }.onFailure { failure = "La copie a échoué : ${it.message}" } } }, kind = ButtonKind.BLUE, small = true, modifier = Modifier.testTag("backup-now"))
     }
     if (backups.isEmpty()) Muted("Pas encore de copie. La première arrive demain, ou tout de suite avec le bouton ci-dessus.", Modifier.testTag("backups-empty"))
@@ -62,16 +69,35 @@ fun BackupsTab() {
                     Text(formatDateTime(b.at, app.clock.zone()), color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 16.sp)
                     Muted("${b.reason} · ${b.profileCount} profil${if (b.profileCount > 1) "s" else ""}", size = 13)
                     if (b.summary.isNotBlank()) Muted(b.summary, size = 13, color = Palette.ink3)
+                    if (b.id in kept) Muted("🔒 Progrès pas encore envoyés au compte : gardée jusqu'à ce que tu la restaures.", Modifier.testTag("kept-${b.id}"), size = 13, color = Palette.orangeDark)
                 }
-                ChunkyButton("Restaurer", { toRestore = b }, kind = ButtonKind.GHOST, small = true, modifier = Modifier.testTag("restore-${b.id}"))
+                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChunkyButton("Restaurer", {
+                        app.launch {
+                            restoreFromOtherAccount = runCatching { app.repo.backupFromOtherAccount(b.id) }.getOrDefault(false)
+                            toRestore = b
+                        }
+                    }, kind = ButtonKind.GHOST, small = true, modifier = Modifier.testTag("restore-${b.id}"))
+                    if (b.id in kept) ChunkyButton("Supprimer", { toDelete = b }, kind = ButtonKind.RED, small = true, modifier = Modifier.testTag("delete-backup-${b.id}"))
+                }
             }
         }
     }
     toRestore?.let { b ->
+        val other = restoreFromOtherAccount
         ConfirmDialog(
-            "Restaurer cette copie ?", "Les profils de la copie du ${formatDateTime(b.at, app.clock.zone())} sont fusionnés avec ceux d'aujourd'hui : rien n'est remplacé à l'aveugle, et une copie de l'état actuel est faite juste avant.",
-            okText = "Restaurer", onDismiss = { toRestore = null },
+            if (other) "Copie d'un autre compte" else "Restaurer cette copie ?",
+            (if (other) "Cette copie a été faite quand l'appareil utilisait un autre compte Google que celui d'aujourd'hui. La restaurer ajoute ses profils au compte d'aujourd'hui. " else "") +
+                "Les profils de la copie du ${formatDateTime(b.at, app.clock.zone())} sont fusionnés avec ceux d'aujourd'hui : rien n'est remplacé à l'aveugle, et une copie de l'état actuel est faite juste avant.",
+            okText = if (other) "Restaurer quand même" else "Restaurer", danger = other, onDismiss = { toRestore = null },
             onConfirm = { toRestore = null; app.launch { runCatching { app.repo.restoreBackup(b.id) }.onSuccess { result = it }.onFailure { failure = "La restauration a échoué : ${it.message}. Rien n'a été modifié." } } },
+        )
+    }
+    toDelete?.let { b ->
+        ConfirmDialog(
+            "Supprimer cette copie ?", "La copie du ${formatDateTime(b.at, app.clock.zone())} contient des progrès qui ne sont pas encore arrivés dans le compte (${b.summary}). Une fois supprimée, ils ne pourront plus être retrouvés.",
+            okText = "Supprimer la copie", danger = true, onDismiss = { toDelete = null },
+            onConfirm = { toDelete = null; app.launch { runCatching { app.repo.deleteBackup(b.id) }.onSuccess { app.toast("Copie supprimée") }.onFailure { failure = "La suppression a échoué : ${it.message}" } } },
         )
     }
     result?.let { InfoDialog("Copie restaurée", describe(it), { result = null }) }

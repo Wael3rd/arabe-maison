@@ -5,8 +5,10 @@ import io.github.wael3rd.arabemaison.domain.model.BackupInfo
 import io.github.wael3rd.arabemaison.domain.model.Profile
 import io.github.wael3rd.arabemaison.domain.model.Settings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Source de vérité locale de la progression (Room). Toute écriture passe par ici, sous un verrou,
@@ -67,9 +69,37 @@ interface ProgressRepository {
     suspend fun applySync(change: (SyncLocalState) -> SyncLocalState)
     /** Le compte a confirmé ces versions : les profils encore identiques ne sont plus « à envoyer ». */
     suspend fun confirmSent(sent: Map<String, Profile>)
-    /** Déconnexion : copie de sauvegarde, puis les profils quittent l'appareil (ils restent dans le compte). */
+    /**
+     * Déconnexion : copie de sauvegarde, puis les profils quittent l'appareil (ils restent dans le compte).
+     * S'il reste des progrès non envoyés, la copie est protégée : la rotation ne la supprime pas.
+     */
     suspend fun clearProfilesAfterBackup(reason: String)
+
+    // ---------- comptes, copies protégées, exports (ajouts ; valeurs par défaut pour les faux) ----------
+
+    /**
+     * La copie [backupId] a été faite sous un autre compte que celui des profils de l'appareil : la restaurer
+     * ajouterait ses profils à ce compte-ci. L'interface demande confirmation avant [restoreBackup].
+     */
+    suspend fun backupFromOtherAccount(backupId: Long): Boolean = false
+
+    /** Même question pour un fichier exporté par l'appli (« Tout exporter ») avant [importJson]. */
+    suspend fun fileFromOtherAccount(text: String): Boolean = false
+
+    /** Copies protégées (progrès non envoyés) : jamais retirées par la rotation. */
+    fun keptBackups(): Flow<Set<Long>> = flowOf(emptySet())
+
+    /** Suppression d'une copie, à la demande explicite du parent. */
+    suspend fun deleteBackup(backupId: Long) {}
+
+    /** Date du dernier fichier de progression enregistré (0 : jamais, ou inconnue). */
+    val lastExportAt: StateFlow<Long> get() = NEVER_EXPORTED
+
+    /** Un fichier de progression vient d'être enregistré par le parent. */
+    suspend fun noteExported() {}
 }
+
+private val NEVER_EXPORTED: StateFlow<Long> = MutableStateFlow(0L)
 
 /** Ce que la synchro lit et écrit localement. */
 data class SyncLocalState(
