@@ -178,11 +178,11 @@ class SyncEngine(
             return
         }
         _status.update { it.copy(user = u) }
-        if (liveUid != u.uid) startLive(u)
+        if (synchronized(lock) { liveUid } != u.uid) startLive(u)
         scope.launch { syncNow() }
     }
 
-    private fun startLive(u: CloudUser) {
+    private fun startLive(u: CloudUser) = synchronized(lock) {
         stopLive()
         liveUid = u.uid
         live = runCatching { gateway.listen(u.uid) { kickLive() } }
@@ -198,11 +198,11 @@ class SyncEngine(
         }
     }
 
-    private fun stopLive() {
+    private fun stopLive() = synchronized(lock) {
         runCatching { live?.close() }
         live = null
         liveUid = null
-        synchronized(lock) { liveJob?.cancel(); liveJob = null }
+        liveJob?.cancel(); liveJob = null
     }
 
     override suspend fun signIn(activity: Activity): SignInResult {
@@ -213,8 +213,11 @@ class SyncEngine(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log("connexion Google : ${e.message}")
-            return SignInResult.Failed(e.message ?: "La connexion Google a échoué.")
+            log("connexion Google : ${e.javaClass.simpleName} ${e.message}")
+            return SignInResult.Failed(
+                if (e is IllegalStateException) e.message ?: "La connexion Google a échoué."
+                else "La connexion Google a échoué (${e.message}).",
+            )
         } ?: return SignInResult.Cancelled
         return try {
             auth.signInWithGoogleIdToken(token)
@@ -223,7 +226,8 @@ class SyncEngine(
             throw e
         } catch (e: Exception) {
             log("connexion Firebase : ${e.message}")
-            SignInResult.Failed(explain(e, signals.isOnline()))
+            val online = signals.isOnline()
+            SignInResult.Failed(if (e is FirebaseNetworkException || !online) OFFLINE else "La connexion au compte a échoué (${e.message}).")
         }
     }
 
@@ -270,6 +274,7 @@ class SyncEngine(
     }
 
     override suspend fun setAsideLocalProfilesForNewAccount() {
+        if (auth.user.value == null) return // seulement face à un autre compte connecté
         exclusive { repo.clearProfilesAfterBackup("profils d’un autre compte mis de côté") }
         _status.update { it.copy(mismatchAccount = null, error = null) }
         syncNow()

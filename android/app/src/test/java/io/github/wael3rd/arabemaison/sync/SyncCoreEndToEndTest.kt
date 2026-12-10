@@ -191,6 +191,20 @@ class SyncCoreEndToEndTest {
     }
 
     @Test
+    fun deletionsOfOneAccount_neverWrittenIntoAnother() = runBlocking {
+        val a = device("dA")
+        val p = a.add("Adam"); a.sync(fam)
+        a.repo.removeProfile(p.id); a.sync(fam)
+        assertTrue(a.repo.state.value.profiles.isEmpty())
+        val b = device("dB"); b.add("Yasmine"); b.sync(other)
+        assertTrue(a.sync(other) is SyncOutcome.Done)
+        @Suppress("UNCHECKED_CAST")
+        val goneOther = (cloud.families[other.uid]?.get("gone") as? Map<String, Long>).orEmpty()
+        assertFalse(p.id in goneOther)
+        assertEquals(listOf("Yasmine"), a.repo.state.value.profiles.map { it.name })
+    }
+
+    @Test
     fun unknownFieldsOfAccount_keptAfterNativeWrites() = runBlocking {
         val a = device("dA")
         val p = a.add("Adam"); a.sync(fam)

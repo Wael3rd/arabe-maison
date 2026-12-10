@@ -77,8 +77,10 @@ class SyncCore(
         // 2. Fusionner le compte dans les profils locaux.
         var changed = false
         repo.applySync { s ->
+            // Suppressions d'un autre compte (appareil sans profil, autre compte connecté) : sans objet ici.
+            val localGone = if (s.accountUid != null && s.accountUid != user.uid) emptyMap() else s.gone
             val applied = SyncMerge.applyRemote(
-                SyncMerge.LocalSide(s.profiles, s.gone, s.currentId),
+                SyncMerge.LocalSide(s.profiles, localGone, s.currentId),
                 SyncMerge.RemoteDoc(fam.gone, remote),
                 s.deviceId,
                 firstSync = user.uid !in s.syncedOnce,
