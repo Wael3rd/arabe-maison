@@ -15,7 +15,11 @@ import java.text.Normalizer
  *  - mots : la révision la plus récente l'emporte ; cœurs et identité : le dernier changement l'emporte ;
  *  - remise à zéro (rev) et suppression (gone) : propagées.
  *
- * Différence voulue avec la PWA (faille 10 du playbook) : les champs inconnus sont gardés.
+ * Différences voulues avec la PWA :
+ *  - faille 10 du playbook : les champs inconnus sont gardés, et en synchro la valeur du compte l'emporte ;
+ *  - zéro perte : un profil qui a des progrès pas encore envoyés n'est ni effacé par une suppression venue du
+ *    compte (il est gardé sous un nouvel identifiant), ni vidé par une remise à zéro venue du compte (ce que
+ *    l'appareil avait est refusionné par-dessus). Sans profil « à envoyer », tout est identique à la PWA.
  */
 object SyncMerge {
 
@@ -54,8 +58,13 @@ object SyncMerge {
         return recompute(p, deviceId)
     }
 
-    /** Fusionne la version distante [r] dans le profil local [p]. */
-    fun mergeInto(p: Profile, r: Profile, deviceId: String): Profile {
+    /**
+     * Fusionne la version distante [r] dans le profil local [p].
+     * [localUnknownFirst] : pour un champ inconnu présent des deux côtés, garder la valeur de [p] (restauration :
+     * [r] est le fichier restauré). En synchro (par défaut), la valeur du compte l'emporte : l'appli ne modifie
+     * jamais ces champs, sa copie locale ne peut être que plus ancienne.
+     */
+    fun mergeInto(p: Profile, r: Profile, deviceId: String, localUnknownFirst: Boolean = false): Profile {
         if (r.rev > p.rev) return fromRemote(r, deviceId).copy(id = p.id) // remis à zéro ailleurs
         if (p.rev > r.rev) return p // remis à zéro ici : notre version fait foi
         var q = p
@@ -90,8 +99,36 @@ object SyncMerge {
         if (r.hmt > q.hmt) q = q.copy(hearts = r.hearts, heartsTs = r.heartsTs, hmt = r.hmt)
 
         // Faille 10 : un champ inconnu d'ici mais présent dans le compte n'est pas effacé.
-        val extra = r.extra.toMutableMap().apply { putAll(q.extra) }
+        val extra = if (localUnknownFirst) r.extra + q.extra else q.extra + r.extra
         return q.copy(extra = JsonObject(extra))
+    }
+
+    /**
+     * Le compte a remis [p] à zéro (rev plus grand) alors que cet appareil a des progrès pas encore envoyés.
+     * Règle zéro perte : la remise à zéro est appliquée (rev du compte, compteurs des autres appareils), puis ce
+     * que cet appareil avait est refusionné par-dessus : son propre compteur (par maximum : si le compte l'a déjà,
+     * par exemple après une restauration, rien n'est compté deux fois) et le contenu (mots, étapes, cases, jours
+     * gelés, cœurs). Les champs inconnus suivent le compte.
+     */
+    fun keepUnsentOverReset(p: Profile, r: Profile, deviceId: String): Profile {
+        val reset = fromRemote(r, deviceId).copy(id = p.id)
+        val ours = p.copy(rev = reset.rev, mine = Counter(), dev = mapOf(deviceId to p.mine))
+        return mergeInto(reset, ours, deviceId).copy(extra = JsonObject(p.extra + r.extra))
+    }
+
+    /** Profils locaux que le compte va supprimer ou remettre à zéro (à copier avant d'appliquer le compte). */
+    fun overwrittenByAccount(local: List<Profile>, doc: RemoteDoc): List<Profile> =
+        local.filter { p -> p.id in doc.gone || (doc.profiles[p.id]?.let { it.rev > p.rev } ?: false) }
+
+    /**
+     * Identifiant d'un profil gardé alors que son identifiant est supprimé : même règle que la restauration
+     * (« id » + r + n, le premier libre), pour que deux appareils, ou une restauration ailleurs, retombent sur
+     * le même profil au lieu d'en créer plusieurs.
+     */
+    fun keptId(id: String, gone: Map<String, Long>): String {
+        var i = 1
+        while ("${id}r$i" in gone) i++
+        return "${id}r$i"
     }
 
     /** Prénom normalisé pour le premier jumelage (minuscules, sans accents). */
@@ -106,20 +143,50 @@ object SyncMerge {
         val currentId: String?,
     )
 
-    /** [renamed] : ancien identifiant local -> identifiant du compte, pour les profils jumelés par prénom. */
-    data class Applied(val local: LocalSide, val changed: Boolean, val renamed: Map<String, String> = emptyMap())
+    /**
+     * [renamed] : ancien identifiant local -> nouvel identifiant (profil jumelé par prénom, ou profil gardé
+     * sous un nouvel identifiant parce que le compte l'a supprimé alors qu'il avait des progrès à envoyer).
+     * [kept] : anciens identifiants gardés malgré une suppression du compte ; [resetKept] : profils remis à zéro
+     * par le compte sur lesquels les progrès de l'appareil ont été refusionnés.
+     */
+    data class Applied(
+        val local: LocalSide,
+        val changed: Boolean,
+        val renamed: Map<String, String> = emptyMap(),
+        val kept: Set<String> = emptySet(),
+        val resetKept: Set<String> = emptySet(),
+    )
 
     /**
      * Applique le compte sur les profils locaux (js/cloud.js applyRemote).
      * [firstSync] : premier passage de cet appareil avec ce compte -> un profil local du même prénom
      * qu'un profil du compte devient ce profil (jumelage).
+     * [unsent] : profils qui ont des progrès pas encore confirmés dans le compte. Vide = exactement la PWA.
+     * Pour eux, rien ne se perd : supprimés dans le compte, ils sont gardés sous un nouvel identifiant (comme une
+     * restauration) ; remis à zéro dans le compte, ce que l'appareil avait est refusionné ([keepUnsentOverReset]).
      */
-    fun applyRemote(local: LocalSide, doc: RemoteDoc, deviceId: String, firstSync: Boolean): Applied {
+    fun applyRemote(
+        local: LocalSide,
+        doc: RemoteDoc,
+        deviceId: String,
+        firstSync: Boolean,
+        unsent: Set<String> = emptySet(),
+    ): Applied {
         val gone = doc.gone + local.gone
         val remote = doc.profiles.filterKeys { it !in gone }
-        val profiles = local.profiles.filter { it.id !in gone }.toMutableList()
-        var currentId = local.currentId?.takeIf { it !in gone }
+        var kept = local.profiles.filter { it.id !in gone }
         val renamed = mutableMapOf<String, String>()
+        for (p in local.profiles) {
+            if (p.id !in gone || p.id !in unsent || p.id in local.gone) continue
+            val id = keptId(p.id, gone)
+            // Même numéro de remise à zéro que le profil de ce nom dans le compte (une restauration faite
+            // ailleurs) : les deux se fusionnent, aucun n'efface l'autre.
+            val asIs = p.copy(id = id, rev = remote[id]?.rev ?: p.rev)
+            kept = restore(kept, gone, asIs, deviceId, importKey = deviceId) { id }
+            renamed[p.id] = id
+        }
+        val profiles = kept.toMutableList()
+        var currentId = local.currentId?.let { renamed[it] ?: it.takeIf { id -> id !in gone } }
 
         if (firstSync) {
             val taken = profiles.map { it.id }.toMutableSet()
@@ -130,17 +197,28 @@ object SyncMerge {
                 val old = p.id
                 profiles[i] = p.copy(id = twin.id, rev = twin.rev, name = twin.name, avatar = twin.avatar, color = twin.color, imt = twin.imt)
                 taken.add(twin.id)
+                // Un profil gardé puis jumelé : l'identifiant d'origine mène au profil final.
+                val origin = renamed.entries.firstOrNull { it.value == old }?.key
+                if (origin != null) renamed[origin] = twin.id
                 renamed[old] = twin.id
                 if (currentId == old) currentId = twin.id
             }
         }
+        val dirty = unsent.mapTo(HashSet()) { renamed[it] ?: it }
+        val resetKept = mutableSetOf<String>()
         for (r in remote.values) {
             val i = profiles.indexOfFirst { it.id == r.id }
-            if (i >= 0) profiles[i] = mergeInto(profiles[i], r, deviceId) else profiles.add(fromRemote(r, deviceId))
+            if (i < 0) { profiles.add(fromRemote(r, deviceId)); continue }
+            val p = profiles[i]
+            profiles[i] = if (r.rev > p.rev && p.id in dirty) {
+                resetKept += p.id
+                keepUnsentOverReset(p, r, deviceId)
+            } else mergeInto(p, r, deviceId)
         }
         val out = LocalSide(profiles, gone, currentId)
         val changed = out.profiles != local.profiles || out.currentId != local.currentId
-        return Applied(out, changed, renamed)
+        val keptIds = local.profiles.filter { it.id in gone && it.id in renamed }.mapTo(HashSet()) { it.id }
+        return Applied(out, changed, renamed, keptIds, resetKept)
     }
 
     /**
@@ -166,7 +244,7 @@ object SyncMerge {
         val existing = current.firstOrNull { it.id == id }
         return if (existing != null) {
             val r = asRemote.copy(id = id, rev = existing.rev)
-            current.map { if (it.id == id) mergeInto(it, r, deviceId) else it }
+            current.map { if (it.id == id) mergeInto(it, r, deviceId, localUnknownFirst = true) else it }
         } else {
             current + fromRemote(asRemote.copy(id = id), deviceId)
         }

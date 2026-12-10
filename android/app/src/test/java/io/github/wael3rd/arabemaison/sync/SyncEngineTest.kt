@@ -127,7 +127,8 @@ class SyncEngineTest {
         r.engine.syncNow()
         r.device.gateway.online = false
         r.device.repo.removeProfile(p.id)
-        assertTrue(r.engine.signOut(force = false) is SignOutResult.NeedsConfirmation)
+        // Seule la suppression n'est pas partie : la liste le dit au lieu d'être vide.
+        assertEquals(SignOutResult.NeedsConfirmation(listOf(SyncEngine.GONE_UNSENT)), r.engine.signOut(force = false))
         assertEquals(listOf(q.id), r.device.repo.state.value.profiles.map { it.id })
     }
 

@@ -34,6 +34,12 @@ open class InMemoryProgressRepository(
     private var sync = SyncLocalState(emptyList(), emptyMap(), null, null, 0, device, emptySet(), null, emptySet(), false)
     private val backupList = MutableStateFlow<List<Pair<BackupInfo, String>>>(emptyList())
     private var settings = Settings()
+    /** Comme la table des données illisibles du dépôt Room : (source, texte, erreur). */
+    val quarantined = mutableListOf<Triple<String, String, String>>()
+    /** Écritures visant un profil introuvable (le dépôt Room les met au journal). */
+    val lostWrites = mutableListOf<String>()
+    private var error: String? = null
+    @Volatile private var aliases: Map<String, String> = emptyMap()
 
     override suspend fun deviceId() = device
     override suspend fun load() {}
@@ -42,11 +48,12 @@ open class InMemoryProgressRepository(
         _state.value = AppState(
             loaded = true, profiles = sync.profiles, currentId = sync.currentId, settings = settings,
             pinHash = sync.pinHash, pinAt = sync.pinAt, gone = sync.gone, dirtyIds = sync.dirtyIds,
+            storageError = error,
         )
     }
 
     private suspend fun edit(changed: Boolean = true, f: (SyncLocalState) -> SyncLocalState) {
-        mutex.withLock { sync = f(sync); publish() }
+        mutex.withLock { error = null; sync = f(sync); aliases = sync.aliases; publish() }
         if (changed) _changes.tryEmit(Unit)
     }
 
@@ -58,10 +65,18 @@ open class InMemoryProgressRepository(
         return p
     }
 
-    override suspend fun updateProfile(profileId: String, mutate: (Profile) -> Profile) = edit { s ->
-        if (s.profiles.none { it.id == profileId }) s
-        else s.copy(profiles = s.profiles.map { if (it.id == profileId) mutate(it) else it }, dirtyIds = s.dirtyIds + profileId)
+    override suspend fun updateProfile(profileId: String, mutate: (Profile) -> Profile) {
+        var lost = false
+        edit { s ->
+            val id = s.resolveId(profileId)
+            if (s.profiles.none { it.id == id }) { lost = true; s }
+            else s.copy(profiles = s.profiles.map { if (it.id == id) mutate(it) else it }, dirtyIds = s.dirtyIds + id)
+        }
+        if (lost) mutex.withLock { lostWrites += profileId; error = LOST_WRITE_MESSAGE; publish() }
     }
+
+    override fun resolveProfileId(profileId: String): String =
+        followAliases(profileId, aliases) { id -> _state.value.profiles.any { it.id == id } }
 
     override suspend fun editIdentity(profileId: String, name: String?, avatar: String?, color: String?) =
         updateProfile(profileId) { it.copy(name = name ?: it.name, avatar = avatar ?: it.avatar, color = color ?: it.color, imt = clock.now()) }
@@ -123,7 +138,8 @@ open class InMemoryProgressRepository(
             for (p in file.profiles) {
                 val key = file.deviceId ?: ("pwa-" + p.id)
                 val before = list.map { it.id }.toSet()
-                list = SyncMerge.restore(list, s.gone, p, s.deviceId, key) { p.id + "r" + java.lang.Long.toString(clock.now(), 36) }
+                // Même identifiant de remplacement que le dépôt Room (et que la synchro pour un profil gardé).
+                list = SyncMerge.restore(list, s.gone, p, s.deviceId, key) { SyncMerge.keptId(p.id, s.gone) }
                 val newIds = list.map { it.id }.toSet() - before
                 when {
                     newIds.isEmpty() -> { merged++; dirty = dirty + p.id }
@@ -151,5 +167,9 @@ open class InMemoryProgressRepository(
     override suspend fun clearProfilesAfterBackup(reason: String) {
         backupNow(reason)
         edit(false) { it.copy(profiles = emptyList(), gone = emptyMap(), currentId = null, accountUid = null, dirtyIds = emptySet(), goneDirty = false) }
+    }
+
+    override suspend fun quarantineRemote(source: String, raw: String, error: String) {
+        mutex.withLock { if (quarantined.none { it.first == source && it.second == raw }) quarantined += Triple(source, raw, error) }
     }
 }

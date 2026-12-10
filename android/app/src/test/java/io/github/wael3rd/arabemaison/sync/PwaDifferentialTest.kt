@@ -27,6 +27,13 @@ import java.util.zip.GZIPInputStream
  *
  * Seul écart admis : les champs inconnus du compte sont gardés par l'appli native (faille 10), la PWA
  * les oublie. Les scénarios marqués unknownFields le prouvent.
+ *
+ * Écarts voulus que ces scénarios ne rencontrent pas, donc sans exemption ici (prouvés par ReviewProbeTest et
+ * SyncNoLossTest) :
+ *  - un champ inconnu présent des deux côtés avec deux valeurs : la PWA garde la sienne, le natif prend celle du
+ *    compte (aucun scénario n'a la même clé inconnue des deux côtés) ;
+ *  - un profil « à envoyer » supprimé ou remis à zéro par le compte n'est pas perdu : ce différentiel appelle
+ *    applyRemote sans profil à envoyer, cas où le natif fait exactement comme la PWA.
  */
 class PwaDifferentialTest {
 

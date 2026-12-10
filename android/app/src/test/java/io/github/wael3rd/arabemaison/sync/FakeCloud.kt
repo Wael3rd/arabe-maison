@@ -63,7 +63,11 @@ class FakeCloud(val clock: TestClock) {
     fun xp(uid: String, id: String): Int = profile(uid, id)?.dev?.values?.sumOf { it.xp } ?: 0
 }
 
-class FakeGateway(private val cloud: FakeCloud) : CloudGateway {
+/**
+ * [pwaWrites] : écrit le document famille comme js/cloud.js ({ gone, pin, pinAt, email, at } tels quels),
+ * au lieu de [familyPatch] de l'appli native.
+ */
+class FakeGateway(private val cloud: FakeCloud, private val pwaWrites: Boolean = false) : CloudGateway {
     var online = true
     /** Lectures possibles, écritures refusées (réseau coupé au milieu d'une passe). */
     var failWrites = false
@@ -116,13 +120,26 @@ class FakeGateway(private val cloud: FakeCloud) : CloudGateway {
 
     override suspend fun mergeFamily(uid: String, gone: Map<String, Long>, pin: String?, pinAt: Long, email: String) {
         netWrite()
-        synchronized(cloud) {
-            val f = cloud.families.getOrPut(uid) { mutableMapOf() }
-            @Suppress("UNCHECKED_CAST")
-            f["gone"] = (f["gone"] as? Map<String, Long>).orEmpty() + gone
-            f["pin"] = pin; f["pinAt"] = pinAt; f["email"] = email; f["at"] = cloud.clock.now()
-        }
+        val at = cloud.clock.now()
+        val patch = if (pwaWrites) mapOf("gone" to gone, "pin" to pin, "pinAt" to pinAt, "email" to email, "at" to at)
+        else familyPatch(gone, pin, pinAt, email, at)
+        synchronized(cloud) { firestoreMergeSet(cloud.families.getOrPut(uid) { mutableMapOf() }, patch) }
         cloud.notify(uid)
+    }
+}
+
+/**
+ * setDoc(..., { merge: true }) de Firestore : une carte non vide est fusionnée champ par champ, toute autre
+ * valeur (y compris une carte vide, ou null) remplace le champ.
+ */
+@Suppress("UNCHECKED_CAST")
+fun firestoreMergeSet(doc: MutableMap<String, Any?>, patch: Map<String, Any?>) {
+    for ((k, v) in patch) {
+        if (v is Map<*, *> && v.isNotEmpty()) {
+            val cur = (doc[k] as? Map<String, Any?>).orEmpty().toMutableMap()
+            firestoreMergeSet(cur, v as Map<String, Any?>)
+            doc[k] = cur
+        } else doc[k] = v
     }
 }
 
@@ -153,7 +170,7 @@ class PwaDevice(
     /** Champs absents du profil de cette PWA (très vieux profil) : jamais écrits par elle. */
     private val omit: Set<String> = emptySet(),
 ) {
-    val gateway = FakeGateway(cloud)
+    val gateway = FakeGateway(cloud, pwaWrites = true)
     var profiles: List<Profile> = emptyList()
     var gone: Map<String, Long> = emptyMap()
     var pinHash: String? = null
