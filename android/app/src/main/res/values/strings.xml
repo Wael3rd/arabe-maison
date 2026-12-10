@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Arabe à la maison</string>
+    <string name="reminder_channel_name">Rappels doux</string>
+    <string name="reminder_channel_description">Un petit coucou par jour pour l\'arabe, sans pression.</string>
 </resources>

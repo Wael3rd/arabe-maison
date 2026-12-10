@@ -81,6 +81,12 @@ data class Settings(
     val reduceMotion: Boolean = false,
     /** Taille du texte, 1.0 = normale (accessibilité). */
     val textScale: Float = 1f,
+    /** Rappel doux quotidien (désactivé par défaut : seul le parent l'active). */
+    val reminders: Boolean = false,
+    val reminderHour: Int = 18,
+    val reminderMinute: Int = 0,
+    /** Les jours de séance (mardi, jeudi, samedi), le rappel annonce la séance du jour. */
+    val seanceReminders: Boolean = true,
 )
 
 /** Résumé d'une copie de sauvegarde locale. */
