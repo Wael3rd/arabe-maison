@@ -223,10 +223,30 @@ class RoomProgressRepository(
         return p
     }
 
-    override suspend fun updateProfile(profileId: String, mutate: (Profile) -> Profile) = commit { s ->
-        if (s.profiles.none { it.id == profileId }) s
-        else s.copy(profiles = s.profiles.map { if (it.id == profileId) mutate(it) else it }, dirtyIds = s.dirtyIds + profileId)
+    override suspend fun updateProfile(profileId: String, mutate: (Profile) -> Profile) {
+        var lost = false
+        commit { s ->
+            val id = s.resolveId(profileId)
+            if (s.profiles.none { it.id == id }) { lost = true; s }
+            else s.copy(profiles = s.profiles.map { if (it.id == id) mutate(it) else it }, dirtyIds = s.dirtyIds + id)
+        }
+        if (lost) reportLostWrite(profileId)
     }
+
+    /** Une écriture visait un profil introuvable : jamais en silence (journal + erreur visible du parent). */
+    private suspend fun reportLostWrite(profileId: String) = withContext(io) {
+        mutex.withLock {
+            log.add("erreur", "écriture non enregistrée : le profil $profileId n'existe plus sur cet appareil")
+            storageError = LOST_WRITE_MESSAGE
+            publish()
+        }
+    }
+
+    /** Anciens identifiants -> actuels (voir [SyncLocalState.aliases]), lisible hors verrou. */
+    @Volatile private var aliasView: Map<String, String> = emptyMap()
+
+    override fun resolveProfileId(profileId: String): String =
+        followAliases(profileId, aliasView) { id -> _state.value.profiles.any { it.id == id } }
 
     override suspend fun editIdentity(profileId: String, name: String?, avatar: String?, color: String?) =
         updateProfile(profileId) { it.copy(name = name ?: it.name, avatar = avatar ?: it.avatar, color = color ?: it.color, imt = clock.now()) }
@@ -409,7 +429,25 @@ class RoomProgressRepository(
     }
 
     override suspend fun applySync(change: (SyncLocalState) -> SyncLocalState) =
-        commit(notify = false) { s -> change(s).copy(deviceId = s.deviceId) }
+        commit(notify = false) { s -> change(s).copy(deviceId = s.deviceId).also { aliasView = it.aliases } }
+
+    override suspend fun quarantineRemote(source: String, raw: String, error: String) = withContext(io) {
+        mutex.withLock {
+            val readable = loadLocked()
+            val known = pendingQuarantine.any { it.source == source && it.raw == raw } || try {
+                dao.quarantineCount(source, raw) > 0
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                false
+            }
+            if (known) return@withLock
+            pendingQuarantineAdd(source, raw, error)
+            // Lisible par le parent dans le journal (espace parent, Copier) ; le texte entier est dans la table.
+            log.add("erreur", "texte du document mis de côté ($source) : ${raw.take(1500)}")
+            // Base illisible : rien n'est écrit (la copie attend la prochaine écriture réussie).
+            if (readable) { flush(); publish() }
+        }
+    }
 
     override suspend fun confirmSent(sent: Map<String, Profile>) = commit(notify = false) { s ->
         val ok = sent.filter { (id, p) ->

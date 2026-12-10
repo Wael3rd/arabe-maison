@@ -36,8 +36,15 @@ interface ProgressRepository {
     suspend fun select(profileId: String?)
     suspend fun addProfile(name: String, avatar: String, color: String): Profile
 
-    /** Modifie un profil (XP, mots, cœurs, étapes...). Ne fait rien si le profil n'existe pas. */
+    /**
+     * Modifie un profil (XP, mots, cœurs, étapes...). Un identifiant changé par la synchro (jumelage par prénom,
+     * profil gardé après une suppression venue du compte) mène au profil actuel. Si le profil n'existe plus du
+     * tout, rien n'est écrit mais ce n'est pas tu : une ligne au journal et [AppState.storageError].
+     */
     suspend fun updateProfile(profileId: String, mutate: (Profile) -> Profile)
+
+    /** Identifiant actuel d'un profil dont la synchro a pu changer l'identifiant (voir [SyncLocalState.aliases]). */
+    fun resolveProfileId(profileId: String): String = profileId
 
     /** Change le prénom, l'avatar ou la couleur (met à jour imt). */
     suspend fun editIdentity(profileId: String, name: String? = null, avatar: String? = null, color: String? = null)
@@ -74,6 +81,11 @@ interface ProgressRepository {
      * S'il reste des progrès non envoyés, la copie est protégée : la rotation ne la supprime pas.
      */
     suspend fun clearProfilesAfterBackup(reason: String)
+    /**
+     * Document du compte illisible : son texte est copié dans la table des données illisibles et signalé au
+     * journal (une seule fois par texte). La synchro ne le réécrit ni ne le supprime.
+     */
+    suspend fun quarantineRemote(source: String, raw: String, error: String)
 
     // ---------- comptes, copies protégées, exports (ajouts ; valeurs par défaut pour les faux) ----------
 
@@ -116,7 +128,29 @@ data class SyncLocalState(
     val dirtyIds: Set<String>,
     /** Suppressions pas encore écrites dans le compte. */
     val goneDirty: Boolean,
-)
+    /**
+     * Ancien identifiant -> identifiant actuel, pour les profils dont la synchro a changé l'identifiant. En mémoire
+     * seulement : seul un écran ouvert (une leçon en cours) peut encore tenir l'ancien identifiant, et le profil
+     * choisi est déjà suivi par currentId.
+     */
+    val aliases: Map<String, String> = emptyMap(),
+) {
+    /** Identifiant actuel de [id] : lui-même s'il existe, sinon celui où la synchro l'a mené. */
+    fun resolveId(id: String): String = followAliases(id, aliases) { i -> profiles.any { it.id == i } }
+}
+
+/** [id] s'il existe, sinon l'identifiant où mènent les [aliases] (chaîne suivie jusqu'au bout, sans boucle). */
+fun followAliases(id: String, aliases: Map<String, String>, exists: (String) -> Boolean): String {
+    if (exists(id)) return id
+    var cur = id
+    repeat(aliases.size) { cur = aliases[cur] ?: return cur }
+    return cur
+}
+
+/** Message montré au parent quand une écriture vise un profil qui n'existe plus sur l'appareil. */
+const val LOST_WRITE_MESSAGE =
+    "Une réponse n'a pas pu être enregistrée : son profil n'existe plus sur cet appareil (supprimé ou appareil " +
+        "déconnecté pendant la leçon). Le détail est dans le journal."
 
 data class ImportResult(val added: Int, val merged: Int, val renamed: Int, val rejected: Int) {
     val total get() = added + merged + renamed

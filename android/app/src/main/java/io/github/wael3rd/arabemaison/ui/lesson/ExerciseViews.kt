@@ -2,6 +2,8 @@
 
 package io.github.wael3rd.arabemaison.ui.lesson
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
@@ -364,7 +366,12 @@ private fun MatchEx(ex: Exercise.Match, ctx: ExerciseCtx) {
             when (st) { SEL -> Palette.blueLight; OK -> Palette.greenLight; BAD -> Palette.redLight; else -> Color.White }, label = "pairfill",
         )
         if (st == GONE) {
-            Spacer(Modifier.fillMaxWidth().height(58.dp))
+            // Même taille que la carte disparue : les autres cartes ne bougent pas sous le doigt de l'enfant.
+            Box(
+                Modifier.fillMaxWidth().defaultMinSize(minHeight = 58.dp).alpha(0f)
+                    .clearAndSetSemantics {}.padding(10.dp),
+                contentAlignment = Alignment.Center,
+            ) { label() }
         } else {
             Box(
                 Modifier.fillMaxWidth().defaultMinSize(minHeight = 58.dp)

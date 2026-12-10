@@ -98,7 +98,9 @@ fun AccountTab() {
             }
         },
     )
-    needs?.let { names ->
+    needs?.let { all ->
+        // La synchro glisse une ligne « suppression pas encore écrite » parmi les prénoms : on la traite à part.
+        val names = all - io.github.wael3rd.arabemaison.sync.SyncEngine.GONE_UNSENT
         AppDialog({ needs = null }) {
             Title(if (names.isEmpty()) "Un changement n'est pas encore parti" else "Des progrès ne sont pas encore partis", size = 20)
             if (names.isEmpty()) {
