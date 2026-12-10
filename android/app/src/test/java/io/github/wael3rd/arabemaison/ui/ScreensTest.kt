@@ -1,5 +1,6 @@
 package io.github.wael3rd.arabemaison.ui
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
@@ -171,7 +172,12 @@ class ScreensTest {
     @Test fun `espace parent - jour de repos protege la serie et bandeau d'erreur de stockage`() {
         val env = TestEnv()
         runBlocking { val p = env.repo.addProfile("Hana", "🐧", "#DDF0FB"); env.repo.select(p.id) }
-        host(env) { KidsTab() }
+        // Comme dans l'espace parent : l'onglet est dans une colonne qui défile.
+        host(env) {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            ) { KidsTab() }
+        }
         rule.onNodeWithTag("rest-Hana").performClick()
         rule.waitForIdle()
         val today = Dates.key(env.clock.today())
