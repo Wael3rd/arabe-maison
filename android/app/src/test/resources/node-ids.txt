@@ -1,0 +1,81 @@
+u1-learn1|learn|Nouveaux mots 1/3|mardi
+u1-learn2|learn|Nouveaux mots 2/3|mardi
+u1-learn3|learn|Nouveaux mots 3/3|mardi
+u1-dialogue|dialogue|Dialogue|jeudi
+u1-tn|tn|Parle tunisien|samedi
+u1-review|review|Révision de l'unité|samedi
+u1-defi|defi|Défi de la semaine|samedi
+u2-learn1|learn|Nouveaux mots 1/3|mardi
+u2-learn2|learn|Nouveaux mots 2/3|mardi
+u2-learn3|learn|Nouveaux mots 3/3|mardi
+u2-dialogue|dialogue|Dialogue|jeudi
+u2-tn|tn|Parle tunisien|samedi
+u2-review|review|Révision de l'unité|samedi
+u2-defi|defi|Défi de la semaine|samedi
+u3-learn1|learn|Nouveaux mots 1/3|mardi
+u3-learn2|learn|Nouveaux mots 2/3|mardi
+u3-learn3|learn|Nouveaux mots 3/3|mardi
+u3-dialogue|dialogue|Dialogue|jeudi
+u3-tn|tn|Parle tunisien|samedi
+u3-review|review|Révision de l'unité|samedi
+u3-defi|defi|Défi de la semaine|samedi
+u4-learn1|learn|Nouveaux mots 1/3|mardi
+u4-learn2|learn|Nouveaux mots 2/3|mardi
+u4-learn3|learn|Nouveaux mots 3/3|mardi
+u4-dialogue|dialogue|Dialogue|jeudi
+u4-tn|tn|Parle tunisien|samedi
+u4-review|review|Révision de l'unité|samedi
+u4-defi|defi|Défi de la semaine|samedi
+u5-learn1|learn|Nouveaux mots 1/3|mardi
+u5-learn2|learn|Nouveaux mots 2/3|mardi
+u5-learn3|learn|Nouveaux mots 3/3|mardi
+u5-dialogue|dialogue|Dialogue|jeudi
+u5-tn|tn|Parle tunisien|samedi
+u5-review|review|Révision de l'unité|samedi
+u5-defi|defi|Défi de la semaine|samedi
+u6-learn1|learn|Nouveaux mots 1/3|mardi
+u6-learn2|learn|Nouveaux mots 2/3|mardi
+u6-learn3|learn|Nouveaux mots 3/3|mardi
+u6-dialogue|dialogue|Dialogue|jeudi
+u6-tn|tn|Parle tunisien|samedi
+u6-review|review|Révision de l'unité|samedi
+u6-defi|defi|Défi de la semaine|samedi
+u7-learn1|learn|Nouveaux mots 1/3|mardi
+u7-learn2|learn|Nouveaux mots 2/3|mardi
+u7-learn3|learn|Nouveaux mots 3/3|mardi
+u7-dialogue|dialogue|Dialogue|jeudi
+u7-tn|tn|Parle tunisien|samedi
+u7-review|review|Révision de l'unité|samedi
+u7-defi|defi|Défi de la semaine|samedi
+u8-learn1|learn|Nouveaux mots 1/3|mardi
+u8-learn2|learn|Nouveaux mots 2/3|mardi
+u8-learn3|learn|Nouveaux mots 3/3|mardi
+u8-dialogue|dialogue|Dialogue|jeudi
+u8-tn|tn|Parle tunisien|samedi
+u8-review|review|Révision de l'unité|samedi
+u8-defi|defi|Défi de la semaine|samedi
+u9-learn1|learn|Nouveaux mots 1/3|mardi
+u9-learn2|learn|Nouveaux mots 2/3|mardi
+u9-learn3|learn|Nouveaux mots 3/3|mardi
+u9-dialogue|dialogue|Dialogue|jeudi
+u9-tn|tn|Parle tunisien|samedi
+u9-review|review|Révision de l'unité|samedi
+u9-defi|defi|Défi de la semaine|samedi
+u10-learn1|learn|Nouveaux mots 1/3|mardi
+u10-learn2|learn|Nouveaux mots 2/3|mardi
+u10-learn3|learn|Nouveaux mots 3/3|mardi
+u10-dialogue|dialogue|Dialogue|jeudi
+u10-tn|tn|Parle tunisien|samedi
+u10-review|review|Révision de l'unité|samedi
+u10-defi|defi|Défi de la semaine|samedi
+u11-learn1|learn|Nouveaux mots 1/3|mardi
+u11-learn2|learn|Nouveaux mots 2/3|mardi
+u11-learn3|learn|Nouveaux mots 3/3|mardi
+u11-dialogue|dialogue|Dialogue|jeudi
+u11-tn|tn|Parle tunisien|samedi
+u11-review|review|Révision de l'unité|samedi
+u11-defi|defi|Défi de la semaine|samedi
+u12-conv1|dialogue|Dialogue 1|mardi
+u12-conv2|dialogue|Dialogue 2|jeudi
+u12-global|review|Révision de l'unité|samedi
+u12-checklist|checklist|Auto-évaluation|samedi
