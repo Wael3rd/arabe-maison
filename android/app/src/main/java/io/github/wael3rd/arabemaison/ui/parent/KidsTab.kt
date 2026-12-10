@@ -88,6 +88,7 @@ fun KidsTab() {
     AppCard {
         Text("Fichiers de progression", color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 16.sp)
         Muted("Importe un fichier de la version web ou de cette appli : les profils sont fusionnés, rien n'est écrasé (une copie est faite avant).", Modifier.padding(vertical = 6.dp), size = 14)
+        Muted("Si la version web était connectée à un compte Google, n'importe pas : connecte-toi ici avec le même compte (onglet Compte), la progression arrive toute seule et les XP ne sont pas comptés deux fois.", Modifier.padding(bottom = 6.dp), size = 14)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ChunkyButton("⬆️ Importer", { open.launch(arrayOf("*/*")) }, kind = ButtonKind.GHOST, small = true, modifier = Modifier.testTag("import"))
             ChunkyButton("⬇️ Tout exporter", { exportJob = { app.repo.exportAllJson() }; create.launch("arabe-maison-tout.json") }, kind = ButtonKind.GHOST, small = true, modifier = Modifier.testTag("export-all"))
