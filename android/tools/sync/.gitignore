@@ -1,0 +1,5 @@
+.emulators.log
+firebase-debug.log
+firestore-debug.log
+.firestore.rules
+.pwa-state.json

@@ -18,6 +18,18 @@ android {
         versionCode = 1
         versionName = "0.1.0-natif"
         testInstrumentationRunner = "io.github.wael3rd.arabemaison.HiltTestRunner"
+
+        // Compte famille (Firebase) sans google-services.json : config web publique de la PWA (js/firebase-config.js).
+        // -Parabe.googleWebClientId=<id client web OAuth> active la connexion Google (vide = pas encore activée).
+        // -Parabe.emulatorHost=<hôte> (ex. 10.0.2.2) : émulateur Firebase, projet demo-arabe-maison.
+        val googleWebClientId = (project.findProperty("arabe.googleWebClientId") as String?).orEmpty()
+        val emulatorHost = (project.findProperty("arabe.emulatorHost") as String?).orEmpty()
+        buildConfigField("String", "FIREBASE_API_KEY", "\"AIzaSyDzt5qqjE6oeUd3L7Bwta4b3Fg1qB70SNg\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"arabe-maison\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"1:74794268974:web:1c5f3fc5ce76bea909a2bf\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"74794268974\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+        buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$emulatorHost\"")
     }
 
     buildTypes {

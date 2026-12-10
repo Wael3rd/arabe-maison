@@ -106,7 +106,8 @@ object SyncMerge {
         val currentId: String?,
     )
 
-    data class Applied(val local: LocalSide, val changed: Boolean)
+    /** [renamed] : ancien identifiant local -> identifiant du compte, pour les profils jumelés par prénom. */
+    data class Applied(val local: LocalSide, val changed: Boolean, val renamed: Map<String, String> = emptyMap())
 
     /**
      * Applique le compte sur les profils locaux (js/cloud.js applyRemote).
@@ -118,6 +119,7 @@ object SyncMerge {
         val remote = doc.profiles.filterKeys { it !in gone }
         val profiles = local.profiles.filter { it.id !in gone }.toMutableList()
         var currentId = local.currentId?.takeIf { it !in gone }
+        val renamed = mutableMapOf<String, String>()
 
         if (firstSync) {
             val taken = profiles.map { it.id }.toMutableSet()
@@ -128,6 +130,7 @@ object SyncMerge {
                 val old = p.id
                 profiles[i] = p.copy(id = twin.id, rev = twin.rev, name = twin.name, avatar = twin.avatar, color = twin.color, imt = twin.imt)
                 taken.add(twin.id)
+                renamed[old] = twin.id
                 if (currentId == old) currentId = twin.id
             }
         }
@@ -137,7 +140,7 @@ object SyncMerge {
         }
         val out = LocalSide(profiles, gone, currentId)
         val changed = out.profiles != local.profiles || out.currentId != local.currentId
-        return Applied(out, changed)
+        return Applied(out, changed, renamed)
     }
 
     /**

@@ -1,6 +1,7 @@
 package io.github.wael3rd.arabemaison.domain.sync
 
 import io.github.wael3rd.arabemaison.data.ProgressRepository
+import io.github.wael3rd.arabemaison.domain.model.Counter
 import io.github.wael3rd.arabemaison.domain.model.Profile
 import io.github.wael3rd.arabemaison.domain.model.ProfileCodec
 import kotlinx.serialization.json.JsonObject
@@ -25,6 +26,12 @@ interface CloudGateway {
 
     /** setDoc(familles/{uid}, { gone, pin, pinAt, email, at }, { merge: true }). */
     suspend fun mergeFamily(uid: String, gone: Map<String, Long>, pin: String?, pinAt: Long, email: String)
+
+    /**
+     * Écoute en direct la collection des profils et le document famille. [onRemoteChange] est appelé
+     * quand un autre appareil a écrit (pas pour nos propres écritures en attente). Fermer pour arrêter.
+     */
+    fun listen(uid: String, onRemoteChange: () -> Unit): AutoCloseable = AutoCloseable {}
 }
 
 data class FamilyDoc(val gone: Map<String, Long>, val pin: String?, val pinAt: Long)
@@ -70,14 +77,18 @@ class SyncCore(
         // 2. Fusionner le compte dans les profils locaux.
         var changed = false
         repo.applySync { s ->
+            // Suppressions d'un autre compte (appareil sans profil, autre compte connecté) : sans objet ici.
+            val localGone = if (s.accountUid != null && s.accountUid != user.uid) emptyMap() else s.gone
             val applied = SyncMerge.applyRemote(
-                SyncMerge.LocalSide(s.profiles, s.gone, s.currentId),
+                SyncMerge.LocalSide(s.profiles, localGone, s.currentId),
                 SyncMerge.RemoteDoc(fam.gone, remote),
                 s.deviceId,
                 firstSync = user.uid !in s.syncedOnce,
             )
             changed = applied.changed
             var next = s.copy(
+                // Un profil local jumelé à un profil du compte change d'identifiant : il reste « à envoyer ».
+                dirtyIds = s.dirtyIds.map { applied.renamed[it] ?: it }.toSet(),
                 profiles = applied.local.profiles,
                 gone = applied.local.gone,
                 currentId = applied.local.currentId,
@@ -96,8 +107,7 @@ class SyncCore(
         var wrote = 0
         val confirmed = mutableMapOf<String, Profile>()
         for (p in mid.profiles) {
-            val mine = ProfileCodec.encodeRemote(p, deviceId)
-            if (remoteJson[p.id] == mine) { confirmed[p.id] = p; continue }
+            if (alreadyInAccount(p, remoteJson[p.id], remote[p.id], deviceId)) { confirmed[p.id] = p; continue }
             var merged: Profile? = null
             val written = gateway.transactProfile(user.uid, p.id, deviceId) { cur ->
                 var q = p
@@ -128,10 +138,38 @@ class SyncCore(
         for (id in end.gone.keys) if (rawRemote.containsKey(id)) gateway.deleteProfile(user.uid, id)
         val famDiffers = fam.gone != end.gone || fam.pin != end.pinHash || fam.pinAt != end.pinAt
         if (famDiffers) gateway.mergeFamily(user.uid, end.gone, end.pinHash, end.pinAt, user.email)
-        repo.applySync { it.copy(goneDirty = false) }
+        // Une suppression faite pendant la passe reste « à écrire ».
+        repo.applySync { if (it.gone == end.gone) it.copy(goneDirty = false) else it }
         return SyncOutcome.Done(changed, wrote)
     }
 
+    /**
+     * Le compte a déjà tout ce que ce profil contient : fusionner notre version dans la sienne n'y changerait
+     * rien (mêmes règles que SyncMerge). Alors on n'écrit pas.
+     *
+     * Pourquoi pas une simple comparaison du document : certains champs ne sont pas départagés par la fusion
+     * (heartsTs à hmt égal, un champ absent d'un vieux profil de la PWA...). Chaque appareil garderait sa
+     * valeur et réécrirait le document à chaque passe ; la PWA, qui compare le texte JSON, réécrirait à son
+     * tour, et l'écoute en direct relancerait les deux sans fin. Ici on n'écrit que si le compte y gagne.
+     */
+    private fun alreadyInAccount(p: Profile, raw: JsonObject?, decoded: Profile?, deviceId: String): Boolean {
+        if (raw == null || decoded == null) return false
+        if (raw == ProfileCodec.encodeRemote(p, deviceId)) return true
+        val account = decoded.copy(mine = Counter())
+        val ours = p.copy(mine = Counter(), dev = p.dev + (deviceId to p.mine))
+        val merged = SyncMerge.mergeInto(account, ours, NO_DEVICE)
+        return ProfileCodec.encodeRemote(merged.withoutEmptyCounters(), NO_DEVICE) ==
+            ProfileCodec.encodeRemote(account.withoutEmptyCounters(), NO_DEVICE)
+    }
+
+    /** Un compteur vide n'apporte rien (maximum avec zéro) : l'absent et le vide se valent. */
+    private fun Profile.withoutEmptyCounters() = copy(dev = dev.filterValues { it != Counter() })
+
     /** Le profil tel que le compte le voit après l'écriture (dev[deviceId] = mine). */
-    private fun Profile.asRemote(deviceId: String): Profile = copy(dev = dev + (deviceId to mine), mine = io.github.wael3rd.arabemaison.domain.model.Counter())
+    private fun Profile.asRemote(deviceId: String): Profile = copy(dev = dev + (deviceId to mine), mine = Counter())
+
+    private companion object {
+        /** Identifiant d'appareil qui n'existe nulle part : fusion vue du compte, sans « mine ». */
+        const val NO_DEVICE = "\u0000compte"
+    }
 }
