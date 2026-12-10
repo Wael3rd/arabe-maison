@@ -112,6 +112,11 @@ function mergeInto(p, r) {
   if (r.freezeWeek > (p.freezeWeek || '')) { p.freezeWeek = r.freezeWeek; p.freezes = r.freezes; }
   else if (r.freezeWeek === p.freezeWeek) p.freezes = Math.min(p.freezes ?? 2, r.freezes ?? 2);
   if ((r.hmt || 0) > (p.hmt || 0)) Object.assign(p, { hearts: r.hearts, heartsTs: r.heartsTs, hmt: r.hmt });
+  // Même dernier changement : depuis, seule la recharge naturelle (store.hearts) a pu avancer le couple.
+  // Le plus avancé l'emporte (heure de recharge, puis nombre), le même choix sur tous les appareils.
+  else if ((r.hmt || 0) === (p.hmt || 0) && typeof r.hearts === 'number'
+    && ((r.heartsTs || 0) > (p.heartsTs || 0) || ((r.heartsTs || 0) === (p.heartsTs || 0) && r.hearts > (p.hearts || 0))))
+    Object.assign(p, { hearts: r.hearts, heartsTs: r.heartsTs });
 }
 
 function toRemote(p) {
@@ -153,6 +158,15 @@ function applyRemote(doc) {
 
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Ce qu'un profil apprend aux autres appareils, pour décider s'il faut l'écrire : sans l'ordre des clés
+ *  (chaque appareil range compteurs, étapes et mots à sa façon), sans les cases décochées (seules les cases
+ *  cochées se fusionnent), avec les cœurs qu'il y a maintenant (la recharge naturelle déplace heartsTs sans
+ *  changer hmt). Sinon deux appareils ouverts sur le même profil se renverraient le document sans fin. */
+const canon = v => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v);
+const heartsNow = x => (x.hearts >= 5 ? x.hearts : Math.min(5, x.hearts + Math.max(0, Math.floor((Date.now() - x.heartsTs) / (30 * 60e3)))));
+const teaches = x => canon({ ...x, checks: Object.fromEntries(Object.entries(x.checks || {}).filter(([, v]) => v)), hearts: heartsNow(x), heartsTs: 0 });
+const sameProfile = (a, b) => sameJson(teaches(a), teaches(b));
+
 /* ---------------- boucle de synchro ---------------- */
 let running = null, again = false, pushTimer = null, pollTimer = null, liveTimer = null, unsubs = [];
 
@@ -185,7 +199,7 @@ export function syncNow() {
 
       // 2. Écrire ce qui diffère, chaque profil dans une transaction (relire, fusionner, écrire).
       for (const p of store.profiles) {
-        if (remote[p.id] && sameJson(remote[p.id], toRemote(p))) continue;
+        if (remote[p.id] && sameProfile(remote[p.id], toRemote(p))) continue;
         await fb.runTransaction(db, async tx => {
           const d = await tx.get(profRef(p.id));
           if (d.exists()) { try { const r = JSON.parse(d.data().p); if (store.gone[r.id]) return; mergeInto(p, r); } catch {} }
