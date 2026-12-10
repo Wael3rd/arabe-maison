@@ -108,13 +108,12 @@ private fun TopBar(avatar: String, color: String, name: String, streak: Int, pla
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f, fill = false).pressable(onSwitch).padding(horizontal = 6.dp).semantics { contentDescription = "Changer de joueur, $name" }.testTag("switch-player"),
+            Modifier.weight(1f).pressable(onSwitch).padding(horizontal = 6.dp).semantics { contentDescription = "Changer de joueur, $name" }.testTag("switch-player"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Avatar(avatar, color, 36.dp)
-            Text(name, color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 17.sp, maxLines = 1)
+            Text(name, color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.weight(1f))
         Stat("🔥 $streak", if (playedToday) Palette.orangeDark else Palette.ink3, Modifier.alpha(if (playedToday) 1f else 0.6f).semantics { contentDescription = "Série : $streak jours" }.testTag("stat-streak"))
         Stat("⚡ $xp", Palette.goldDark, Modifier.semantics { contentDescription = "$xp XP" }.testTag("stat-xp"))
         if (hearts != null) Stat("❤️ $hearts", Palette.redDark, Modifier.semantics { contentDescription = "$hearts cœurs" }.testTag("stat-hearts"))

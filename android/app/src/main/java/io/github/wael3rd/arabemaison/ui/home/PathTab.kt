@@ -291,11 +291,13 @@ private fun UnitBanner(u: CourseUnit, onGuide: () -> Unit) {
 private fun DayChip(u: CourseUnit, d: SessionDay, isToday: Boolean, onCahier: () -> Unit) {
     val hasC = u.cahier[d.key]?.isNotEmpty() == true
     val color = parseColor(u.color, Palette.green)
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    // Coins de 22 dp (pas 50 %) : sur un petit écran le texte passe sur deux lignes sans être rogné.
+    val shape = RoundedCornerShape(22.dp)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         Text(
             d.icon + " " + d.label + " · " + d.duration + " · " + d.what + if (hasC) " · 📒 cahier" else "",
-            Modifier.clip(RoundedCornerShape(50)).background(if (isToday) color.copy(alpha = 0.25f) else Palette.card)
-                .border(BorderStroke(2.dp, if (isToday) color else Palette.line), RoundedCornerShape(50))
+            Modifier.clip(shape).background(if (isToday) color.copy(alpha = 0.25f) else Palette.card)
+                .border(BorderStroke(2.dp, if (isToday) color else Palette.line), shape)
                 .then(if (hasC) Modifier.pressable(onCahier) else Modifier)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             color = Palette.ink2, fontFamily = AppFonts.latin, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, textAlign = TextAlign.Center,
