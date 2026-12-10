@@ -84,10 +84,8 @@ fun PracticeTab(onPractice: () -> Unit) {
             }
         }
         item { SectionTitle("Mes mots ($strong/${pool.size} bien connus)") }
-        item {
-            Column(Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                sorted.forEach { VocabRow(it, sub = dots(me.words[it.id]?.s ?: 0)) }
-            }
+        items(sorted, key = { "w-" + it.id }) { w ->
+            Box(Modifier.fillMaxWidth().background(Palette.card).padding(horizontal = 8.dp)) { VocabRow(w, sub = dots(me.words[w.id]?.s ?: 0)) }
         }
         item { SectionTitle("Guides des unités") }
         items(c.units, key = { it.id }) { u ->
