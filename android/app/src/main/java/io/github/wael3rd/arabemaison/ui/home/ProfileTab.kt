@@ -77,6 +77,10 @@ fun ProfileTab(onSwitch: () -> Unit, onParent: () -> Unit) {
                 Kpi("⭐", lessons, "étapes réussies", Modifier.weight(1f))
             }
         }
+        io.github.wael3rd.arabemaison.ui.rewards.FennecLevelCard(io.github.wael3rd.arabemaison.domain.rewards.Badges.level(Stats.knownWords(me)))
+        app.content.collectAsState().value?.let { c ->
+            io.github.wael3rd.arabemaison.ui.rewards.BadgesSection(io.github.wael3rd.arabemaison.domain.rewards.Badges.all(me, c, today))
+        }
         WeekCard(me, today)
         CalendarCard(me)
         MilestonesCard(streak, Stats.bestStreak(me))
