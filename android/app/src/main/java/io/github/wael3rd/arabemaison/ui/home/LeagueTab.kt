@@ -50,7 +50,7 @@ fun LeagueTab() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                MascotPlaceholder(size = 90.dp)
+                MascotPlaceholder(size = 90.dp, mood = io.github.wael3rd.arabemaison.ui.lesson.MascotMood.WOW)
                 Title("Ligue de la maison", size = 24)
                 Muted("Classement des XP de la semaine · fin dans $left jour${if (left > 1) "s" else ""}", align = TextAlign.Center)
             }
