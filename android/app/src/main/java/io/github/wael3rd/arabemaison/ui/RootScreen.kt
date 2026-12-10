@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -145,7 +146,7 @@ private fun CelebrationOverlay(app: AppController) {
         Confetti()
         Box(Modifier.align(Alignment.Center)) {
             io.github.wael3rd.arabemaison.ui.common.AppCard(Modifier.widthIn(max = 320.dp).padding(24.dp), border = Palette.gold) {
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     MascotPlaceholder(size = 80.dp)
                     Title(c.title, size = 22, align = TextAlign.Center)
                     Muted("⚡ +${c.xp} XP", align = TextAlign.Center, size = 18)
