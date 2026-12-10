@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,7 +56,8 @@ fun ChunkyButton(
     val face = if (enabled) kind.face else Palette.disabled
     val depth = if (enabled) kind.depth else Palette.disabledDark
     val drop = if (pressed && enabled) 1.dp else 5.dp
-    Box(modifier.padding(bottom = 5.dp)) {
+    // propagateMinConstraints : un bouton demandé en pleine largeur est cliquable sur toute sa largeur.
+    Box(modifier.padding(bottom = 5.dp).semantics(mergeDescendants = true) {}, propagateMinConstraints = true) {
         Box(
             Modifier.matchParentSize().offset(y = 5.dp).background(depth, shape),
         )
@@ -65,7 +67,7 @@ fun ChunkyButton(
                 .defaultMinSize(minHeight = if (small) 40.dp else 52.dp)
                 .background(face, shape)
                 .then(if (kind == ButtonKind.GHOST) Modifier.border(2.dp, Palette.lineDark, shape) else Modifier)
-                .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
+                .clickable(interactionSource = src, indication = null, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
                 .padding(horizontal = if (small) 14.dp else 22.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
