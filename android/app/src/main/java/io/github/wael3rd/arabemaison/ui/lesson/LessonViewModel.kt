@@ -210,7 +210,8 @@ class LessonViewModel(
 
     private fun micAvailable(s: Settings = repo.state.value.settings) = s.mic && speech.available && !pause.isPaused(AudioKind.MIC)
 
-    private fun me(): Profile? = repo.state.value.profiles.firstOrNull { it.id == profileId }
+    /** La synchro peut changer l'identifiant du profil pendant la leçon (jumelage) : on suit le nouveau. */
+    private fun me(): Profile? = repo.resolveProfileId(profileId).let { id -> repo.state.value.profiles.firstOrNull { it.id == id } }
     private fun heartsNow(): Int = me()?.let { ProfileOps.hearts(it, clock.now()).second } ?: 0
 
     // ---------- file d'exercices ----------

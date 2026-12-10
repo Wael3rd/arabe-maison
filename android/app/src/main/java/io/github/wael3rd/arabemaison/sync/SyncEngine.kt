@@ -56,7 +56,7 @@ class SyncEngine(
     private val passTimeoutMs: Long = 60_000,
 ) : AccountService {
 
-    private val core = SyncCore(repo, gateway)
+    private val core = SyncCore(repo, gateway, log)
     private val _status = MutableStateFlow(SyncStatus(error = if (config.configured) null else NOT_CONFIGURED))
     override val status: StateFlow<SyncStatus> = _status.asStateFlow()
     override val configured: Boolean get() = config.configured
@@ -255,7 +255,7 @@ class SyncEngine(
             val s = repo.syncSnapshot()
             val unsent = s.profiles.filter { it.id in s.dirtyIds }
             if (!force && (unsent.isNotEmpty() || s.goneDirty)) {
-                refused = SignOutResult.NeedsConfirmation(unsent.map { it.name })
+                refused = SignOutResult.NeedsConfirmation(unsent.map { it.name } + if (s.goneDirty) listOf(GONE_UNSENT) else emptyList())
                 return@exclusive
             }
             // 3. Copie de sauvegarde, les profils quittent l'appareil (ils restent dans le compte), puis déconnexion.
@@ -296,7 +296,9 @@ class SyncEngine(
         const val NOT_CONFIGURED = "La connexion Google n’est pas encore activée dans cette version de l’appli."
         const val OFFLINE = "Pas de connexion pour l’instant."
         const val TIMEOUT = "Le compte ne répond pas (connexion trop lente ?). Les progrès restent sur cet appareil."
-        const val MISMATCH = "Les profils de cet appareil appartiennent à un autre compte famille. Rien n’a été mélangé : " +
+        /** Dans la liste de la déconnexion : une suppression de profil pas encore écrite dans le compte. */
+        const val GONE_UNSENT = "la suppression d’un profil (pas encore écrite dans le compte)"
+        const val MISMATCH ="Les profils de cet appareil appartiennent à un autre compte famille. Rien n’a été mélangé : " +
             "reconnecte l’autre compte, ou mets ces profils de côté (une copie de sauvegarde est gardée)."
 
         /** Erreur en français, comme explain() de js/cloud.js. */

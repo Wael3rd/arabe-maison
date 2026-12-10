@@ -39,17 +39,16 @@ class FirestoreCloudGateway(
     override suspend fun readProfiles(uid: String): Map<String, String> {
         val snap = profCol(uid).get(Source.SERVER).await()
         val out = LinkedHashMap<String, String>()
-        for (d in snap.documents) {
-            val p = d.get("p") as? String ?: continue // document illisible : laissé tel quel, jamais effacé
-            out[d.id] = p
-        }
+        // Un document sans texte p est rendu tel quel (illisible) : la synchro le met de côté et ne l'écrase pas.
+        for (d in snap.documents) out[d.id] = d.get("p") as? String ?: unreadableText(d.data)
         return out
     }
 
     override suspend fun transactProfile(uid: String, id: String, deviceId: String, compute: (String?) -> String?): String? {
         val ref = profCol(uid).document(id)
         return db.runTransaction { tx ->
-            val cur = tx.get(ref).let { if (it.exists()) it.get("p") as? String else null }
+            // null seulement si le document n'existe pas : un document existant mais illisible n'est jamais écrasé.
+            val cur = tx.get(ref).let { if (it.exists()) it.get("p") as? String ?: unreadableText(it.data) else null }
             val next = compute(cur)
             if (next != null) {
                 require(next.length < MAX_P) { "Profil trop gros pour le compte (${next.length} caractères)" }
@@ -64,8 +63,7 @@ class FirestoreCloudGateway(
     }
 
     override suspend fun mergeFamily(uid: String, gone: Map<String, Long>, pin: String?, pinAt: Long, email: String) {
-        val data = mapOf("gone" to gone, "pin" to pin, "pinAt" to pinAt, "email" to email, "at" to now())
-        famRef(uid).set(data, SetOptions.merge()).await()
+        famRef(uid).set(familyPatch(gone, pin, pinAt, email, now()), SetOptions.merge()).await()
     }
 
     override fun listen(uid: String, onRemoteChange: () -> Unit): AutoCloseable {
@@ -85,3 +83,19 @@ class FirestoreCloudGateway(
         const val MAX_P = 900_000
     }
 }
+
+/**
+ * Ce que la synchro écrit dans familles/{uid}, en fusion (set + merge). En fusion, Firestore fusionne une carte
+ * non vide champ par champ mais remplace le champ par une carte vide : gone vide n'est donc jamais envoyé (il
+ * effacerait les suppressions écrites entre-temps par un autre appareil). Un code parent absent n'est jamais
+ * envoyé non plus : le code du compte reste.
+ */
+fun familyPatch(gone: Map<String, Long>, pin: String?, pinAt: Long, email: String, at: Long): Map<String, Any> = buildMap {
+    if (gone.isNotEmpty()) put("gone", gone)
+    if (pin != null) { put("pin", pin); put("pinAt", pinAt) }
+    put("email", email)
+    put("at", at)
+}
+
+/** Texte d'un document de profil sans champ p lisible (jamais du JSON de profil : la synchro le met de côté). */
+fun unreadableText(data: Map<String, Any?>?): String = "document sans texte p : $data"
