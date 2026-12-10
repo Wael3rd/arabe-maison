@@ -4,7 +4,9 @@
 #  1. démarre l'émulateur Firebase (Auth 9099, Firestore 8080) avec le projet demo-arabe-maison et les règles
 #     firestore.rules du dépôt ;
 #  2. lance FirestoreEmulatorTest sur l'appareil ou l'émulateur Android branché (hôte 10.0.2.2 = ce PC) ;
-#  3. arrête l'émulateur Firebase.
+#  3. croise avec la vraie PWA : pwa-on-emulator.mjs (js/cloud.js tel quel) crée le compte, l'appli native
+#     s'y synchronise (PwaAccountEmulatorTest), la PWA vérifie qu'aucun compteur n'a baissé (SKIP_PWA=1 : sans) ;
+#  4. arrête l'émulateur Firebase.
 #
 # Prérequis : un appareil Android visible par adb (émulateur), Node, un JDK 21+ pour firebase-tools 14+
 # (JAVA21_HOME), et firebase-tools installé hors du dépôt :
@@ -49,6 +51,23 @@ echo "Émulateur Firebase prêt."
 # L'émulateur Auth parle en HTTP simple : le test l'autorise pour lui seul par une API cachée d'Android.
 "$ADB" shell settings put global hidden_api_policy 1 || true
 
+# La vraie PWA (js/cloud.js) crée un compte au format de la PWA...
+sub="pwa-$(date +%s)"
+pwastate="$here/.pwa-state.json"
+rm -f "$pwastate"
+if [ "${SKIP_PWA:-}" != "1" ]; then
+  FIREBASE_SDK_PREFIX="${FIREBASE_SDK_PREFIX:-$(dirname "$(dirname "$(dirname "$FIREBASE")")")}" \
+    node "$here/pwa-on-emulator.mjs" seed "$sub" "$pwastate"
+fi
+
+# ... l'appli native s'y synchronise (et passe ses propres tests sur l'émulateur)...
 cd "$android"
 ./gradlew connectedDebugAndroidTest -Parabe.emulatorHost="$HOST" \
-  -Pandroid.testInstrumentationRunnerArguments.class=io.github.wael3rd.arabemaison.sync.FirestoreEmulatorTest
+  -Pandroid.testInstrumentationRunnerArguments.class=io.github.wael3rd.arabemaison.sync.FirestoreEmulatorTest,io.github.wael3rd.arabemaison.sync.PwaAccountEmulatorTest \
+  -Pandroid.testInstrumentationRunnerArguments.pwaSub="$( [ "${SKIP_PWA:-}" = "1" ] || echo "$sub")"
+
+# ... puis la PWA se resynchronise : rien n'a baissé, tout est réuni, plus de réécriture.
+if [ "${SKIP_PWA:-}" != "1" ]; then
+  FIREBASE_SDK_PREFIX="${FIREBASE_SDK_PREFIX:-$(dirname "$(dirname "$(dirname "$FIREBASE")")")}" \
+    node "$here/pwa-on-emulator.mjs" verify "$sub" "$pwastate"
+fi
