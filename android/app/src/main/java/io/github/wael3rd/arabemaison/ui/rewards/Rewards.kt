@@ -140,7 +140,7 @@ fun FennecLevelCard(level: FennecLevel, modifier: Modifier = Modifier) {
     AppCard(modifier.testTag("fennec-level")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
-                Mascot(MascotMood.HAPPY, Modifier.size(84.dp).scale(level.scale))
+                Mascot(MascotMood.NIVEAU, Modifier.size(84.dp).scale(level.scale))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Fennec niveau ${level.level}", color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 18.sp)

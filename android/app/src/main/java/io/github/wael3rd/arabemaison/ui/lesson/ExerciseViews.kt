@@ -243,7 +243,7 @@ private fun Tn2StdEx(ex: Exercise.Tn2Std, ctx: ExerciseCtx) {
     AutoRead(if (ctx.settings.speakTn && w.tn.isNotEmpty()) w.tn else null, ctx)
     Column {
         ExTitle("Papa dit en tunisien… et en arabe standard ?")
-        Prompt(MascotMood.HAPPY) {
+        Prompt(MascotMood.REFLECHIT) {
             Text("🇹🇳", fontSize = 24.sp)
             Text(w.tnLat, color = Palette.ink, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
             if (w.tn.isNotEmpty()) KText(w.tn, ctx, size = 26.sp)
@@ -300,7 +300,7 @@ private fun TnLineEx(ex: Exercise.TnLine, ctx: ExerciseCtx) {
     AutoRead(if (ctx.settings.speakTn && ex.line.tn.isNotEmpty()) ex.line.tn else null, ctx)
     Column {
         ExTitle("Papa te dit ça en tunisien. Ça veut dire ?")
-        Prompt(MascotMood.HAPPY) {
+        Prompt(MascotMood.REFLECHIT, who = speakerOf(ex.line), speaking = ctx.talker.isSpeaking(ex.line.tn)) {
             Text("🇹🇳", fontSize = 24.sp)
             Text(ex.line.tnLat, color = Palette.ink, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
         }
@@ -459,6 +459,9 @@ private fun SpellEx(ex: Exercise.Spell, ctx: ExerciseCtx) {
     }
 }
 
+/** Dialogues : le locuteur « ب » est Youssef, les autres sont Sarah. */
+private fun speakerOf(line: DialogueLine): Who = if (line.who == "ب") Who.YOUSSEF else Who.SARAH
+
 @Composable
 private fun BuildArEx(ex: Exercise.BuildAr, ctx: ExerciseCtx) {
     AutoRead(if (ex.listen) ex.line.ar else null, ctx, 300)
@@ -468,7 +471,7 @@ private fun BuildArEx(ex: Exercise.BuildAr, ctx: ExerciseCtx) {
             Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.Center) { SpeakButtons(ex.line.ar, ctx) }
         } else {
             ExTitle("Traduis cette phrase")
-            Prompt(MascotMood.HAPPY) { Text(ex.line.fr, color = Palette.ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
+            Prompt(MascotMood.REFLECHIT, who = speakerOf(ex.line)) { Text(ex.line.fr, color = Palette.ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
         }
         TilesBoard(ex.bank, arabic = true, ctx = ctx, speakOnPick = true)
         if (ex.listen && !ctx.locked) LinkButton("Je ne peux pas écouter maintenant", ctx.onCantListen)
@@ -480,7 +483,7 @@ private fun BuildFrEx(ex: Exercise.BuildFr, ctx: ExerciseCtx) {
     AutoRead(ex.line.ar, ctx)
     Column {
         ExTitle("Traduis cette phrase")
-        Prompt(MascotMood.WOW) {
+        Prompt(MascotMood.WOW, who = speakerOf(ex.line), speaking = ctx.talker.isSpeaking(ex.line.ar)) {
             RoundSpeak(false, { ctx.talker.say(ex.line.ar) })
             KText(ex.line.ar, ctx, size = 26.sp)
         }
@@ -547,7 +550,7 @@ private fun SpeakEx(ex: Exercise.Speak, ctx: ExerciseCtx) {
 
     Column(Modifier.fillMaxWidth()) {
         ExTitle("Lis à voix haute")
-        Prompt(MascotMood.HAPPY) {
+        Prompt(MascotMood.REFLECHIT) {
             RoundSpeak(false, { ctx.talker.say(t.ar) })
             KText(t.ar, ctx, size = 30.sp)
         }

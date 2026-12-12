@@ -119,7 +119,7 @@ fun parseColor(hex: String, fallback: Color): Color = runCatching {
 
 /** Fennec provisoire : le vrai dessin est dans ui/lesson/Mascot.kt (autre worker). À remplacer ici seulement. */
 @Composable
-fun MascotPlaceholder(modifier: Modifier = Modifier, size: Dp = 96.dp, mood: io.github.wael3rd.arabemaison.ui.lesson.MascotMood = io.github.wael3rd.arabemaison.ui.lesson.MascotMood.HAPPY) {
+fun MascotPlaceholder(modifier: Modifier = Modifier, size: Dp = 96.dp, mood: io.github.wael3rd.arabemaison.ui.lesson.MascotMood = io.github.wael3rd.arabemaison.ui.lesson.MascotMood.REPOS) {
     // Le fennec de la PWA, dessiné en Compose (ui/lesson/Mascot.kt).
     io.github.wael3rd.arabemaison.ui.lesson.Mascot(mood, modifier.size(size))
 }

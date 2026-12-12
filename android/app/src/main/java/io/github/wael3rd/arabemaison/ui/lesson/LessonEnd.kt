@@ -66,7 +66,7 @@ fun DoneScreen(r: LessonResult, onContinue: () -> Unit) {
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            Mascot(MascotMood.HAPPY, Modifier.size(150.dp))
+            Mascot(if (r.perfect) MascotMood.FETE else MascotMood.HAPPY, Modifier.size(150.dp))
             Text(
                 if (r.perfect) "Leçon parfaite !" else "Leçon terminée !",
                 color = Palette.green, fontSize = 30.sp, fontWeight = FontWeight.Black, fontFamily = AppFonts.latin,

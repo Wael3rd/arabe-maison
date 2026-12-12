@@ -80,6 +80,9 @@ class Talker(private val speaker: Speaker, private val karaoke: Boolean) {
 
     fun stop() { token++; speaker.stop(); activeText = null; range = null }
 
+    /** Vrai pendant la lecture vocale de ce texte. */
+    fun isSpeaking(text: String): Boolean = activeText == text
+
     fun rangeFor(text: String): IntRange? = if (activeText == text) range else null
 }
 
@@ -137,11 +140,11 @@ fun ExTitle(text: String) {
     )
 }
 
-/** Mascotte + bulle de consigne. */
+/** Personnage + bulle de consigne ; il parle (PARLE) pendant la lecture vocale quand [speaking]. */
 @Composable
-fun Prompt(mood: MascotMood, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun Prompt(mood: MascotMood, modifier: Modifier = Modifier, who: Who = Who.SARAH, speaking: Boolean = false, content: @Composable () -> Unit) {
     Row(modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Mascot(mood, Modifier.size(72.dp))
+        Mascot(if (speaking) MascotMood.PARLE else mood, Modifier.size(72.dp), who)
         Spacer(Modifier.size(10.dp))
         Surface(
             shape = RoundedCornerShape(18.dp), color = Color.White, border = BorderStroke(2.dp, Palette.line),

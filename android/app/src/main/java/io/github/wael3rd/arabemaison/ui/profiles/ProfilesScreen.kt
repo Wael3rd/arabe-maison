@@ -83,7 +83,7 @@ fun ProfilesScreen(onPicked: () -> Unit, onParent: () -> Unit) {
             Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            MascotPlaceholder(size = 110.dp)
+            MascotPlaceholder(size = 110.dp, mood = io.github.wael3rd.arabemaison.ui.lesson.MascotMood.SALUT)
             Title(if (ps.isEmpty()) "Bienvenue !" else "Qui joue ?", Modifier.padding(top = 4.dp), size = 30, align = TextAlign.Center)
             if (ps.isEmpty()) Muted(
                 "Crée un profil pour chaque enfant : chacun aura sa progression, ses XP et sa série.",
