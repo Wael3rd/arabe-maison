@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.airbnb.lottie.RenderMode
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -74,11 +75,11 @@ fun Character(who: Who, state: CharState, modifier: Modifier = Modifier, descrip
     val comp by rememberLottieComposition(LottieCompositionSpec.RawRes(characterRes(who, s)))
     val sem = if (description != null) Modifier.semantics { contentDescription = description } else Modifier.clearAndSetSemantics { }
     if (reduce) {
-        LottieAnimation(comp, progress = { poseProgress(s) }, modifier = modifier.then(sem))
+        LottieAnimation(comp, progress = { poseProgress(s) }, modifier = modifier.then(sem), renderMode = RenderMode.SOFTWARE)
     } else {
         val progress by animateLottieCompositionAsState(
             comp, iterations = if (s.loops) LottieConstants.IterateForever else 1,
         )
-        LottieAnimation(comp, progress = { progress }, modifier = modifier.then(sem))
+        LottieAnimation(comp, progress = { progress }, modifier = modifier.then(sem), renderMode = RenderMode.SOFTWARE)
     }
 }
