@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sarah &amp; Youssef · Arabe à la maison</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#302444;background:#faf6ee;font:16px/1.45 "Segoe UI",sans-serif}
+body{margin:0 auto;padding:30px 20px 70px;max-width:1512px}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.logo{width:45px;height:45px;transform:rotate(45deg);background:#ffd972;border:4px solid #402435;border-radius:10px;display:grid;place-items:center;margin:0 6px}
+.logo:before{content:"";background:#fffcea;border:3px solid #402435;border-radius:6px;width:13px;height:13px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,4vw,47px);letter-spacing:-.05em;line-height:1.13}
+header p{font-size:13px;font-weight:700;color:#705f71}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:0;padding:16px 0;background:#faf6eef7;z-index:1}
+button,a{color:inherit;font:inherit;font-weight:600;cursor:pointer}
+button{border-radius:24px;padding:8px 17px;border:1px solid #d5c9c4;background:white;font-size:14px}
+button[aria-pressed=true]{color:white;background:#362949;border-color:#362949}
+button:hover,a:hover{color:#006e6a;background:#c9f8e9}
+button:focus-visible,a:focus-visible{outline:3px solid #0e948b;outline-offset:3px}
+nav span{margin-left:auto;color:#715f6f;font-size:14px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,660px),1fr));gap:22px}
+section{min-width:0}
+h2{display:flex;align-items:baseline;gap:12px;font-size:22px;letter-spacing:-.04em;margin-bottom:9px}
+small{font-size:13px;letter-spacing:0;font-weight:500;color:#796678}
+.paire{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+article{background:white;border:1px solid #e8dfd8;border-radius:22px;padding:13px 15px 11px}
+article:only-child{max-width:355px}
+h3{font-size:15px;display:flex;align-items:center;gap:7px;letter-spacing:-.015em}
+h3:before{content:"";width:11px;height:11px;border-radius:50%;background:#ffae3c}
+.herisson h3:before{background:#6460a6}
+.vues{display:flex;gap:4px;justify-content:space-evenly;align-items:flex-end;text-align:center;padding:4px 0 11px}
+figure{margin:0;color:#786775;font-size:12px}
+.fixe .anim,body:not(.fixe) img{display:none}
+img{display:block}
+footer{display:flex;border-top:1px solid #f1e9e3;justify-content:space-between;font-size:13px;padding-top:6px}
+a{border-radius:4px;padding:3px 6px;text-decoration:none;color:#076962}
+@media(max-width:720px){body{padding:18px 10px 40px}nav span{display:none}button{padding:8px 12px}article{padding:12px 9px}}
+</style>
+<header>
+<div class="logo" aria-hidden="true"></div>
+<div><p>Arabe à la maison</p><h1>Sarah &amp; Youssef</h1></div>
+</header>
+<nav aria-label="Lecture de toutes les animations">
+<button data-mode="lecture">Lecture</button>
+<button data-mode="pause">Pause</button>
+<button data-mode="lent">Ralenti ×½</button>
+<button data-mode="fixe">Images fixes</button>
+<span>17 animations · 30 images/s</span>
+</nav>
+<main></main>
+<script src="vendor/lottie.min.js"></script>
+<script src="donnees.js"></script>
+<script>
+const lecteurs=[], sections=new Map()
+const preference=matchMedia('(prefers-reduced-motion: reduce)')
+for(const {nom,perso,etat,titre,animation,pose} of window.personnages){
+  const nomAffiche=perso==='fennec'?'Sarah · Fennec':'Youssef · Hérisson'
+  if(!sections.has(etat)){
+    const section=document.createElement('section')
+    const duree=(animation.op/animation.fr).toFixed(1).replace('.',',')
+    section.innerHTML='<h2>'+titre+'<small>'+duree+' s</small></h2><div class="paire"></div>'
+    document.querySelector('main').append(section)
+    sections.set(etat,section.querySelector('.paire'))
+  }
+  const carte=document.createElement('article')
+  carte.className=perso
+  carte.innerHTML='<h3>'+nomAffiche+'</h3><div class="vues"></div><footer></footer>'
+  sections.get(etat).append(carte)
+  for(const size of [200,72]){
+    const figure=document.createElement('figure')
+    figure.innerHTML='<div class="anim"></div><img alt="" src="../png/'+nom+'.png" width="'+size+'" height="'+size+'"><figcaption>'+size+' px</figcaption>'
+    carte.querySelector('.vues').append(figure)
+    const container=figure.querySelector('.anim')
+    container.style.width=container.style.height=size+'px'
+    const lecteur=lottie.loadAnimation({container,renderer:'canvas',loop:true,autoplay:false,
+      animationData:structuredClone(animation)})
+    lecteur.setSubframe(false)
+    lecteur.goToAndStop(pose,true)
+    lecteurs.push(lecteur)
+  }
+  for(const [type,chemin] of Object.entries({Lottie:'../lottie/'+nom+'.json',PNG:'../png/'+nom+'.png',SVG:'../svg/'+nom+'.svg',GIF:'gif/'+nom+'.gif'})){
+    const lien=document.createElement('a')
+    lien.href=chemin
+    lien.textContent=type
+    lien.setAttribute('aria-label',nomAffiche+', '+titre+', '+type)
+    carte.querySelector('footer').append(lien)
+  }
+}
+function choisir(mode){
+  document.body.classList.toggle('fixe',mode==='fixe')
+  for(const bouton of document.querySelectorAll('button'))bouton.setAttribute('aria-pressed',bouton.dataset.mode===mode)
+  for(const lecteur of lecteurs){
+    lecteur.setSpeed(mode==='lent'?0.5:1)
+    if(mode==='lecture'||mode==='lent')lecteur.play()
+    else lecteur.pause()
+  }
+}
+for(const bouton of document.querySelectorAll('button'))bouton.onclick=()=>choisir(bouton.dataset.mode)
+function initialiser(){choisir(preference.matches?'fixe':'lecture')}
+preference.addEventListener('change',initialiser)
+initialiser()
+</script>
+</html>
