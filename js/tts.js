@@ -1,6 +1,6 @@
 // Synthèse vocale (Web Speech API) et reconnaissance vocale optionnelle.
 import { store } from './store.js';
-import { normAr } from './util.js';
+import { normAr, toast } from './util.js';
 
 /* ---------- karaoké : surligne chaque mot pendant la lecture ---------- */
 const HIDE_IN = '.choice, .tile, .bank, .answer-line, .spelled, .blankline, input, textarea';
@@ -208,6 +208,13 @@ async function playClip(id, text, { slow = false, el, noKara = false, onStart, o
   });
 }
 
+let warned = false;
+function noVoice() {
+  if (warned) return;
+  warned = true;
+  toast('Pas de voix arabe sur cet appareil : seuls les enregistrements tunisiens sont lus. Voir Espace parent › Réglages.', 6000);
+}
+
 export { kara, clipsReady };
 export const tts = {
   get supported() { return !!synth; },
@@ -239,6 +246,12 @@ export const tts = {
   /** Voix de l'appareil (Web Speech API). */
   speakDevice(text, { slow = false, rate, el, noKara = false, onStart, onEnd } = {}) {
     if (!synth || !text) return Promise.resolve();
+    // L'appareil a des voix, mais aucune en arabe : le navigateur se tairait et le karaoké s'allumerait d'un coup.
+    if (refresh(), voices.length && !this.voice()) {
+      noVoice();
+      const t = performance.now(); onStart?.(t); onEnd?.(t);   // comme avant : début et fin aussitôt (synchro voix)
+      return Promise.resolve();
+    }
     return new Promise(res => {
       try {
         synth.cancel();
