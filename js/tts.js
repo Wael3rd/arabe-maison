@@ -128,12 +128,27 @@ if (synth) {
    lat (tnLat de la réplique enregistrée, pour ne jamais coller un extrait sur une réplique modifiée), v (version). */
 const clips = { byText: {}, lines: {}, lat: {}, v: '' };
 let lineMap = null, lineSrc = null, tnMap = null, tnSrc = null;
-const clipsReady = fetch('audio/tn/index.json').then(r => (r.ok ? r.json() : null)).then(ix => {
+const tnReady = fetch('audio/tn/index.json').then(r => (r.ok ? r.json() : null)).then(ix => {
   if (ix) Object.assign(clips, { byText: ix.byText || {}, lines: ix.lines || {}, lat: ix.lat || {}, v: ix.v || '' });
   lineMap = null; tnMap = null;
 }).catch(e => console.warn('voix tunisiennes indisponibles', e));
+/* Arabe littéraire enregistré (mêmes voix) : mots, répliques, noms des lettres, mots isolés des phrases.
+   audio/ar/index.json : byText (texte exact → extrait), v (version). Plus besoin de la voix de l'appareil. */
+const ar = { byText: {}, v: '' };
+const arReady = fetch('audio/ar/index.json').then(r => (r.ok ? r.json() : null)).then(ix => {
+  if (ix) Object.assign(ar, { byText: ix.byText || {}, v: ix.v || '' });
+  tnMap = null;
+}).catch(() => {});
+const clipsReady = Promise.all([tnReady, arReady]).then(() => {});
 
-const clipFor = text => { const t = String(text || ''); return clips.byText[t] || clips.byText[t.trim()] || null; };
+/** Extrait enregistré d'un texte : « tn:<id> » ou « ar:<id> », sinon null. */
+const clipFor = text => {
+  const t = String(text || ''), k = t.trim();
+  const tn = clips.byText[t] || clips.byText[k];
+  if (tn) return 'tn:' + tn;
+  const a = ar.byText[t] || ar.byText[k];
+  return a ? 'ar:' + a : null;
+};
 
 /** Le tunisien (lettres arabes) d'une réplique du cours, s'il a été enregistré ; sinon ''. Ne modifie pas le contenu. */
 export function lineTn(line) {
@@ -162,13 +177,14 @@ function tnFor(text) {
 }
 
 const blobs = new Map();
-function clipUrl(id) {
-  if (!blobs.has(id)) {
+function clipUrl(ref) {
+  const [dir, id] = ref.split(':');
+  if (!blobs.has(ref)) {
     // Blob : lecture fiable hors ligne, même quand le service worker sert le fichier depuis son cache.
-    blobs.set(id, fetch(`audio/tn/${id}.mp3?v=${clips.v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-      .then(b => URL.createObjectURL(b)).catch(e => { blobs.delete(id); throw e; }));
+    blobs.set(ref, fetch(`audio/${dir}/${id}.mp3?v=${dir === 'ar' ? ar.v : clips.v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => URL.createObjectURL(b)).catch(e => { blobs.delete(ref); throw e; }));
   }
-  return blobs.get(id);
+  return blobs.get(ref);
 }
 
 /** Prévient les personnages (persos.js) qu'un texte commence ou finit d'être lu. */
@@ -228,7 +244,7 @@ let warned = false, arMuet = false;
 function noVoice() {
   if (warned) return;
   warned = true;
-  toast('Pas de voix arabe littéraire sur cet appareil : on affiche et on entend le tunisien. Voir Espace parent › Réglages.', 6000);
+  toast('Ce texte n\u2019est pas encore enregistré en arabe littéraire : on entend le tunisien.', 5000);
 }
 
 export { kara, clipsReady };
@@ -247,6 +263,8 @@ export const tts = {
   },
   /** Un extrait enregistré existe pour ce texte (voix tunisienne). */
   hasClip(text) { return !!clipFor(text); },
+  /** Nombre de textes en arabe littéraire enregistrés. */
+  recordedAr() { return Object.keys(ar.byText).length; },
   /** Un texte tunisien enregistré, pour le bouton d'essai des réglages. */
   sampleTn() { return clips.lines.u1d2 || Object.keys(clips.byText)[0] || ''; },
   /** Lit un texte arabe : l'enregistrement s'il existe, sinon la voix de l'appareil.

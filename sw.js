@@ -1,5 +1,5 @@
 // Service worker : l'appli marche hors ligne ; content.json est toujours rafraîchi quand le réseau est là.
-const VERSION = 'arabe-v16';
+const VERSION = 'arabe-v17';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/engine.js', 'js/parent.js', 'js/store.js', 'js/tts.js', 'js/util.js', 'js/sync.js', 'js/cloud.js', 'js/relay.js', 'js/firebase-config.js',
@@ -17,8 +17,12 @@ const PERSOS = ['repos', 'parle', 'content', 'fete', 'etonne', 'triste', 'reflec
 async function cacheMedia(c) {
   try {
     await c.addAll(PERSOS.map(fresh));
-    const ix = await (await fetch('audio/tn/index.json', { cache: 'no-cache' })).json();
-    await c.addAll([...new Set(Object.values(ix.byText || {}))].map(id => fresh(`audio/tn/${id}.mp3?v=${ix.v}`)));
+    for (const dir of ['tn', 'ar']) {
+      const r = await fetch(`audio/${dir}/index.json`, { cache: 'no-cache' });
+      if (!r.ok) continue;
+      const ix = await r.json();
+      await c.addAll([...new Set(Object.values(ix.byText || {}))].map(id => fresh(`audio/${dir}/${id}.mp3?v=${ix.v}`)));
+    }
   } catch (err) { console.warn('cache des voix et personnages incomplet', err); }
 }
 // Toujours depuis le serveur, jamais depuis le cache HTTP du navigateur : sinon une copie hors ligne
@@ -36,7 +40,7 @@ self.addEventListener('fetch', e => {
   // Relais du jeton : toujours le réseau, jamais le cache.
   if (url.pathname.endsWith('relais-jeton.json')) return;
   // Contenu et code : réseau d'abord (mises à jour immédiates), cache si hors ligne.
-  if (/content\.json$|audio\/tn\/index\.json$|\.js$|\.css$|\.html$|\/$/.test(url.pathname)) {
+  if (/content\.json$|audio\/(tn|ar)\/index\.json$|\.js$|\.css$|\.html$|\/$/.test(url.pathname)) {
     // no-cache : le serveur confirme chaque fichier (réponse 304 légère s'il n'a pas changé), donc tout le code vient de la même version.
     e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
       const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r;

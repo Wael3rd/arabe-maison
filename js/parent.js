@@ -312,7 +312,7 @@ function settings(main) {
   main.append(h(`<div><div class="card">
     <h3>🔊 Voix arabe</h3>
     ${voices.length ? `<select class="input" data-voice style="margin-top:10px"><option value="">Automatique</option>${voices.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voiceURI ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select>`
-      : `<div class="tip">Aucune voix arabe trouvée sur cet appareil. Sur Android : <b>Paramètres › Accessibilité › Synthèse vocale</b> (ou <b>Système › Langues › Synthèse vocale</b>), moteur <b>Google</b>, puis ⚙️ › <b>Installer les données vocales</b> › Arabe. Redémarre ensuite l’appli.</div>`}
+      : `<p class="muted" style="margin:8px 0 0">Tous les mots, les répliques et les lettres sont enregistrés : rien à régler sur cet appareil.</p>`}
     <button class="btn blue block" data-sync style="margin-top:14px">🎚️ Synchro voix et karaoké</button>
     <p class="muted" style="margin:8px 0 0;font-size:14px">Vitesse de lecture, départ et rythme du surlignage, réglage au doigt.</p>
     <div style="display:flex;gap:10px;margin-top:10px"><button class="btn small ghost" data-test>▶️ Tester la voix</button><button class="btn small ghost" data-testtn>▶️ Tester le tunisien</button></div>
@@ -333,7 +333,7 @@ function settings(main) {
   main.querySelectorAll('[data-s]').forEach(i => i.onchange = () => { s[i.dataset.s] = i.checked; store.saveSettings(); });
   main.querySelector('[data-voice]')?.addEventListener('change', e => { s.voiceURI = e.target.value; store.saveSettings(); tts.speak('مَرْحَباً'); });
   main.querySelector('[data-sync]').onclick = () => openSync();
-  main.querySelector('[data-test]').onclick = () => tts.speak('السَّلامُ عَلَيْكُم، كَيْفَ حالُكَ ؟');
+  main.querySelector('[data-test]').onclick = () => tts.speak(store.content.units[0].dialogue?.[0]?.ar || store.content.units[0].vocab[0].ar);
   main.querySelector('[data-testtn]').onclick = () => tts.speak(tts.sampleTn() || 'عسلامة، شنيّة أحوالك ؟');
   main.querySelector('[data-goal]').onchange = e => { s.dailyGoal = +e.target.value; store.saveSettings(); };
   main.querySelector('[data-pin]').onclick = async () => { const old = store.pinHash; store.pinHash = null; if (!(await requirePin())) { store.pinHash = old; toast('Code inchangé'); } else toast('Nouveau code enregistré'); };
