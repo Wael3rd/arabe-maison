@@ -440,3 +440,10 @@ button.day-chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .abc-trace canvas{position:absolute;left:0;top:0}
 .abc-modal .abc-card{border:0;padding:0}
 @media (prefers-reduced-motion: reduce){.abc-tile{transition:none}.abc-tile.now{transform:none}}
+.abc-rows{display:grid;gap:8px}
+.abc-row{display:grid;grid-template-columns:44px repeat(5,minmax(0,1fr));gap:8px;direction:rtl;border-radius:16px;padding:2px;transition:background-color .2s}
+.abc-play{border:0;border-radius:12px;background:var(--blue-l);color:var(--blue-d);font-size:18px;font-weight:900;cursor:pointer;min-height:44px}
+.abc-play:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.abc-row.echo{background:#FFF1D6}
+.abc-row.echo .abc-tile{border-color:var(--orange);background:#FFF8EC}
+.abc-chunk{font-size:48px;letter-spacing:.15em;color:var(--orange-d)}
