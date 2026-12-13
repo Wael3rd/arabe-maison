@@ -34,8 +34,9 @@ class TnClips(private val byText: Map<String, String>, val lines: Map<String, St
             TnClips(map("byText"), map("lines"))
         }.getOrDefault(EMPTY)
 
-        fun load(ctx: Context): TnClips =
-            runCatching { parse(ctx.assets.open("audio/tn/index.json").bufferedReader().use { it.readText() }) }.getOrDefault(EMPTY)
+        /** [dir] : « tn » (tunisien, Lahajati) ou « ar » (arabe littéraire, voix arabe de Google). */
+        fun load(ctx: Context, dir: String = "tn"): TnClips =
+            runCatching { parse(ctx.assets.open("audio/$dir/index.json").bufferedReader().use { it.readText() }) }.getOrDefault(EMPTY)
     }
 }
 
@@ -73,7 +74,8 @@ object KaraokeTiming {
 }
 
 /**
- * Joue l'enregistrement tunisien quand il existe pour le texte demandé, sinon la synthèse vocale de l'appareil.
+ * Joue l'enregistrement (tunisien, ou arabe littéraire) quand il existe pour le texte demandé, sinon la synthèse
+ * vocale de l'appareil.
  * Appelé depuis le thread principal, comme [TtsSpeaker].
  */
 @Singleton
@@ -82,6 +84,12 @@ class ClipSpeaker @Inject constructor(
     private val tts: TtsSpeaker,
 ) : Speaker {
     private val clips: TnClips by lazy { TnClips.load(ctx) }
+    /** Arabe littéraire enregistré (mots, répliques, mots des phrases, lettres) : plus besoin de la voix de l'appareil. */
+    private val arClips: TnClips by lazy { TnClips.load(ctx, "ar") }
+
+    /** Chemin de l'extrait enregistré d'un texte (tunisien d'abord, puis arabe littéraire), ou null. */
+    private fun assetFor(text: String): String? =
+        clips.fileFor(text)?.let { "audio/tn/$it.mp3" } ?: arClips.fileFor(text)?.let { "audio/ar/$it.mp3" }
     private var player: MediaPlayer? = null
     private var done: (() -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
@@ -91,13 +99,13 @@ class ClipSpeaker @Inject constructor(
     override fun voices(): List<VoiceInfo> = tts.voices()
 
     override fun speak(text: String, slow: Boolean, onRange: ((IntRange) -> Unit)?, onDone: (() -> Unit)?) {
-        val file = clips.fileFor(text)
+        val file = assetFor(text)
         stopClip()
         if (file == null) { tts.speak(text, slow, onRange, onDone); return }
         tts.stop()
         val mp = MediaPlayer()
         try {
-            ctx.assets.openFd("audio/tn/$file.mp3").use { fd -> mp.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+            ctx.assets.openFd(file).use { fd -> mp.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
             mp.setAudioAttributes(
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
             )
