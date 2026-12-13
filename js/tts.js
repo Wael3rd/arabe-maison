@@ -124,10 +124,10 @@ if (synth) {
    audio/tn/index.json : byText (texte → extrait), lines (réplique u1d0… → tunisien en lettres arabes),
    lat (tnLat de la réplique enregistrée, pour ne jamais coller un extrait sur une réplique modifiée), v (version). */
 const clips = { byText: {}, lines: {}, lat: {}, v: '' };
-let lineMap = null, lineSrc = null;
+let lineMap = null, lineSrc = null, tnMap = null, tnSrc = null;
 const clipsReady = fetch('audio/tn/index.json').then(r => (r.ok ? r.json() : null)).then(ix => {
   if (ix) Object.assign(clips, { byText: ix.byText || {}, lines: ix.lines || {}, lat: ix.lat || {}, v: ix.v || '' });
-  lineMap = null;
+  lineMap = null; tnMap = null;
 }).catch(e => console.warn('voix tunisiennes indisponibles', e));
 
 const clipFor = text => { const t = String(text || ''); return clips.byText[t] || clips.byText[t.trim()] || null; };
@@ -143,6 +143,19 @@ export function lineTn(line) {
     }));
   }
   return (line && lineMap.get(line)) || '';
+}
+
+/** Appareil sans voix arabe : le tunisien enregistré d'un mot ou d'une réplique en arabe standard, s'il existe. */
+function tnFor(text) {
+  const c = store.content;
+  if (!tnMap || tnSrc !== c) {
+    tnSrc = c; tnMap = new Map();
+    (c?.units || []).forEach(u => {
+      (u.vocab || []).forEach(w => { if (w.tn && clipFor(w.tn) && !tnMap.has(w.ar.trim())) tnMap.set(w.ar.trim(), w.tn); });
+      (u.dialogue || []).forEach(l => { const t = lineTn(l); if (t && !tnMap.has(l.ar.trim())) tnMap.set(l.ar.trim(), t); });
+    });
+  }
+  return tnMap.get(String(text || '').trim()) || null;
 }
 
 const blobs = new Map();
@@ -212,7 +225,7 @@ let warned = false;
 function noVoice() {
   if (warned) return;
   warned = true;
-  toast('Pas de voix arabe sur cet appareil : seuls les enregistrements tunisiens sont lus. Voir Espace parent › Réglages.', 6000);
+  toast('Pas de voix arabe sur cet appareil : on entend le tunisien enregistré quand il existe. Voir Espace parent › Réglages.', 6000);
 }
 
 export { kara, clipsReady };
@@ -238,16 +251,23 @@ export const tts = {
   speak(text, opts = {}) {
     if (!text) return Promise.resolve();
     stopAll();
-    const id = clipFor(text);
+    let id = clipFor(text);
+    // Pas de voix arabe sur l'appareil : on fait entendre la version tunisienne enregistrée (sans karaoké, le texte diffère).
+    if (!id && this.noArabicVoice()) {
+      const tn = tnFor(text);
+      if (tn) { id = clipFor(tn); opts = { ...opts, noKara: true }; noVoice(); }
+    }
     if (!id) return this.speakDevice(text, opts);
     const my = seq;
     return playClip(id, text, opts).then(played => (played || my !== seq ? undefined : this.speakDevice(text, opts)));
   },
+  /** L'appareil a des voix, mais aucune en arabe. */
+  noArabicVoice() { refresh(); return !!synth && voices.length > 0 && !this.voice(); },
   /** Voix de l'appareil (Web Speech API). */
   speakDevice(text, { slow = false, rate, el, noKara = false, onStart, onEnd } = {}) {
     if (!synth || !text) return Promise.resolve();
     // L'appareil a des voix, mais aucune en arabe : le navigateur se tairait et le karaoké s'allumerait d'un coup.
-    if (refresh(), voices.length && !this.voice()) {
+    if (this.noArabicVoice()) {
       noVoice();
       const t = performance.now(); onStart?.(t); onEnd?.(t);   // comme avant : début et fin aussitôt (synchro voix)
       return Promise.resolve();
