@@ -80,6 +80,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import io.github.wael3rd.arabemaison.domain.alphabet.Alphabet
 
 /** Séances avec papa (js/app.js SEANCES). */
 object Seances {
@@ -203,7 +204,7 @@ fun PathTab(onLesson: (String) -> Unit, onPractice: () -> Unit) {
                 is PathItem.Banner -> UnitBanner(it.unit) { guide = it.unit }
                 is PathItem.Chip -> DayChip(it.unit, it.day, today.dayOfWeek == dayOf(it.day)) { cahier = it.unit to it.day.key }
                 is PathItem.Step -> Box(Modifier.fillMaxWidth().height(if (path.states[it.node.id] == NodeState.CURRENT) 116.dp else 96.dp), contentAlignment = Alignment.Center) {
-                    StepNode(it.node, path.states[it.node.id] ?: NodeState.LOCKED, it.offsetDp, bubble = if (it.first && me.done.isEmpty()) "Commencer" else "Ici") { open(it.node) }
+                    StepNode(it.node, path.states[it.node.id] ?: NodeState.LOCKED, it.offsetDp, bubble = if (it.first && me.done.keys.none { k -> !Alphabet.isAbc(k) }) "Commencer" else "Ici") { open(it.node) }
                 }
                 PathItem.Bottom -> Box(Modifier.height(24.dp))
             }
@@ -439,7 +440,7 @@ private fun ChecklistSheet(nd: PathNode, state: NodeState, onDismiss: () -> Unit
 }
 
 @Composable
-private fun NoHeartsDialog(waitMin: Int, onWait: () -> Unit, onPractice: () -> Unit) {
+internal fun NoHeartsDialog(waitMin: Int, onWait: () -> Unit, onPractice: () -> Unit) {
     AppDialog(onWait) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MascotPlaceholder(size = 90.dp) }
         Title("Plus de cœurs !", size = 24)

@@ -16,6 +16,9 @@ import io.github.wael3rd.arabemaison.content.Word
 import io.github.wael3rd.arabemaison.data.ProgressRepository
 import io.github.wael3rd.arabemaison.domain.AppClock
 import io.github.wael3rd.arabemaison.domain.ProfileOps
+import io.github.wael3rd.arabemaison.domain.alphabet.AbcEx
+import io.github.wael3rd.arabemaison.domain.alphabet.Alphabet
+import io.github.wael3rd.arabemaison.domain.alphabet.AlphabetBuilder
 import io.github.wael3rd.arabemaison.domain.engine.Answer
 import io.github.wael3rd.arabemaison.domain.engine.CheckResult
 import io.github.wael3rd.arabemaison.domain.engine.Checker
@@ -53,15 +56,21 @@ data class LessonRequest(
     val profile: Profile,
     val settings: Settings,
     val micAvailable: Boolean,
+    /** Étape de l'alphabet (index dans Alphabet.ETAPES), null pour le parcours ou l'entraînement. */
+    val abcStep: Int? = null,
 )
 
 fun interface ExerciseFactory {
     fun build(req: LessonRequest): List<Exercise>
 }
 
-/** Fabrique par défaut : SessionBuilder. « Mes erreurs » = entraînement sur les mots à force basse. */
-class DefaultExerciseFactory(private val builder: SessionBuilder = SessionBuilder()) : ExerciseFactory {
+/** Fabrique par défaut : SessionBuilder (AlphabetBuilder pour l'alphabet). « Mes erreurs » = entraînement sur les mots à force basse. */
+class DefaultExerciseFactory(
+    private val builder: SessionBuilder = SessionBuilder(),
+    private val abc: AlphabetBuilder = AlphabetBuilder(),
+) : ExerciseFactory {
     override fun build(req: LessonRequest): List<Exercise> = when {
+        req.abcStep != null -> abc.buildEtape(req.abcStep, req.profile).map { Exercise.Abc(it) }
         req.errors -> {
             val weak = req.content.allWords.filter { w -> req.profile.words[w.id]?.let { it.n > 0 && it.s <= 2 } == true }
                 .sortedBy { req.profile.words[it.id]?.s ?: 0 }
@@ -77,7 +86,11 @@ class DefaultExerciseFactory(private val builder: SessionBuilder = SessionBuilde
 enum class Phase { LOADING, EMPTY, PLAYING, DONE, FAILED, EXITED }
 
 /** Bandeau du pied de leçon. */
-data class Banner(val ok: Boolean, val title: String, val sub: String? = null, val solution: String = "", val solutionArabic: Boolean = false)
+data class Banner(
+    val ok: Boolean, val title: String, val sub: String? = null, val solution: String = "", val solutionArabic: Boolean = false,
+    /** Précision en français sous la solution, et passages de la solution en rouge (alphabet). */
+    val solutionNote: String = "", val solutionHits: List<IntRange> = emptyList(),
+)
 
 data class LessonResult(
     val success: Boolean,
@@ -148,6 +161,7 @@ class LessonViewModel(
 
     private var started = false
     private var node: PathNode? = null
+    private var abcStep: Int? = null
     private var practice = false
     private var wasDone = false
     private var profileId = ""
@@ -168,16 +182,25 @@ class LessonViewModel(
     private var failJob: Job? = null
 
     init {
-        if (handle.contains(ARG_NODE) || handle.contains(ARG_PRACTICE) || handle.contains(ARG_ERRORS)) {
+        if (handle.contains(ARG_ABC)) {
+            handle.get<Int>(ARG_ABC)?.let(::startAbc)
+        } else if (handle.contains(ARG_NODE) || handle.contains(ARG_PRACTICE) || handle.contains(ARG_ERRORS)) {
             start(handle.get<String>(ARG_NODE), handle.get<Boolean>(ARG_PRACTICE) ?: false, handle.get<Boolean>(ARG_ERRORS) ?: false)
         }
+    }
+
+    /** Démarre une étape de l'alphabet (une seule fois) : même déroulé qu'une étape du parcours (cœurs, XP, écran de fin). */
+    fun startAbc(step: Int) {
+        if (started || step !in Alphabet.ETAPES.indices) return
+        abcStep = step
+        start(null, practice = false)
     }
 
     /** Démarre la leçon (une seule fois). [errors] : mode « Mes erreurs » (entraînement sur les mots fragiles). */
     fun start(nodeId: String?, practice: Boolean, errors: Boolean = false) {
         if (started) return
         started = true
-        this.practice = practice || errors || nodeId == null
+        this.practice = abcStep == null && (practice || errors || nodeId == null)
         viewModelScope.launch {
             runCatching { contentRepo.load() }
             val c = contentRepo.content.filterNotNull().first()
@@ -186,7 +209,10 @@ class LessonViewModel(
             val me = st.me ?: return@launch empty()
             profileId = me.id
             val settings = st.settings
-            if (!this@LessonViewModel.practice) {
+            val abc = abcStep
+            if (abc != null) {
+                wasDone = Alphabet.isDone(me, Alphabet.ETAPES[abc])
+            } else if (!this@LessonViewModel.practice) {
                 node = PathEngine.allNodes(c).firstOrNull { it.id == nodeId } ?: return@launch empty()
                 wasDone = PathEngine.state(c, me, settings.unlockAll).states[nodeId] == NodeState.DONE
             }
@@ -197,7 +223,7 @@ class LessonViewModel(
                 return@launch
             }
             val mic = micAvailable(settings)
-            val list = pause.adaptAll(factory.build(LessonRequest(node, this@LessonViewModel.practice, errors, c, me, settings, mic)))
+            val list = pause.adaptAll(factory.build(LessonRequest(node, this@LessonViewModel.practice, errors, c, me, settings, mic, abcStep)))
             if (list.isEmpty()) return@launch empty()
             queue = ArrayDeque(list)
             total = list.size
@@ -221,13 +247,14 @@ class LessonViewModel(
         val ex = queue.removeFirstOrNull()
         if (ex == null) { finish(true); return }
         current = ex
-        answer = if (ex is Exercise.Intro) Answer.Seen else null
+        val intro = ex is Exercise.Intro || (ex is Exercise.Abc && ex.q is AbcEx.Card)
+        answer = if (intro) Answer.Seen else null
         key++
         _ui.value = _ui.value.copy(
             phase = Phase.PLAYING, exercise = ex, key = key,
             progress = (done.toFloat() / total).coerceIn(0f, 1f),
             hearts = heartsNow(), heartsOn = repo.state.value.settings.hearts,
-            canCheck = ex is Exercise.Intro, checkLabel = if (ex is Exercise.Intro) "Continuer" else "Vérifier",
+            canCheck = intro, checkLabel = if (intro) "Continuer" else "Vérifier",
             footerHidden = ex is Exercise.Match, banner = null, combo = combo,
             micAvailable = micAvailable(), practice = practice,
         )
@@ -262,7 +289,7 @@ class LessonViewModel(
         // Règle 0 : mots + cœur dans une seule écriture.
         repo.updateProfile(profileId) { p ->
             var q = p
-            ex.words.forEach { w -> if (w.id.isNotEmpty()) q = ProfileOps.mark(q, w.id, res.ok, now) }
+            ex.progressIds.forEach { id -> if (id.isNotEmpty()) q = ProfileOps.mark(q, id, res.ok, now) }
             if (loseHeart) q = ProfileOps.loseHeart(q, now)
             q
         }
@@ -281,7 +308,7 @@ class LessonViewModel(
                 else -> done++
             }
             _ui.value = _ui.value.copy(
-                banner = Banner(false, if (res.noHeart) "Presque !" else "Bonne réponse :", null, res.solution, res.solutionIsArabic),
+                banner = Banner(false, if (res.noHeart) "Presque !" else "Bonne réponse :", null, res.solution, res.solutionIsArabic, res.solutionNote, res.solutionHits),
                 combo = 0,
             )
         }
@@ -355,7 +382,12 @@ class LessonViewModel(
             val before = me()?.let { ProfileOps.todayXp(it, today) } ?: 0
             val xp: Int
             val nodeId = node?.id
-            if (practice || nodeId == null) {
+            val abc = abcStep?.let { Alphabet.ETAPES[it] }
+            if (abc != null) {
+                // js/app.js startAbc : 10 XP, 5 si l'étape est rejouée, 20 pour le grand défi, +5 si parfaite.
+                xp = (if (wasDone) REDO_XP else if (abc.final) ABC_FINAL_XP else ABC_XP) + (if (mistakes == 0) PERFECT_XP else 0)
+                repo.updateProfile(profileId) { ProfileOps.complete(ProfileOps.addXp(it, xp, today), abc.id, clock.now()) }
+            } else if (practice || nodeId == null) {
                 xp = PRACTICE_XP
                 repo.updateProfile(profileId) { ProfileOps.gainHeart(ProfileOps.addXp(it, xp, today), clock.now()) }
             } else {
@@ -385,9 +417,12 @@ class LessonViewModel(
         const val ARG_NODE = "nodeId"
         const val ARG_PRACTICE = "practice"
         const val ARG_ERRORS = "errors"
+        const val ARG_ABC = "abcStep"
         const val PRACTICE_XP = 10
         const val REDO_XP = 5
         const val PERFECT_XP = 5
+        const val ABC_XP = 10
+        const val ABC_FINAL_XP = 20
         const val FAIL_DELAY_MS = 900L
         val COMBO_STEPS = setOf(5, 10, 15)
         val CHEERS = listOf("Bravo !", "Excellent !", "Parfait !", "Super !", "ممتاز !", "Yaatik essa7a !")

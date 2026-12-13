@@ -7,6 +7,7 @@ import io.github.wael3rd.arabemaison.domain.engine.PathEngine
 import io.github.wael3rd.arabemaison.domain.model.Profile
 import io.github.wael3rd.arabemaison.ui.home.Stats
 import java.time.LocalDate
+import io.github.wael3rd.arabemaison.domain.alphabet.Alphabet
 
 /** Un badge d'apprentissage : emoji, nom, condition lisible, obtenu ou non. */
 data class Badge(val id: String, val emoji: String, val name: String, val condition: String, val earned: Boolean)
@@ -48,7 +49,7 @@ object Badges {
         val defi = p.done.keys.any { it.endsWith("-defi") }
         val mastered = masteredUnits(p, content)
         return listOf(
-            Badge("step1", "⭐", "Premier pas", "Réussir une étape", p.done.isNotEmpty()),
+            Badge("step1", "⭐", "Premier pas", "Réussir une étape", p.done.keys.any { !Alphabet.isAbc(it) }),
             Badge("word1", "🌱", "Premier mot", "Connaître bien 1 mot", known >= 1),
             Badge("word10", "📘", "10 mots", "Connaître bien 10 mots", known >= 10),
             Badge("word50", "📚", "50 mots", "Connaître bien 50 mots", known >= 50),

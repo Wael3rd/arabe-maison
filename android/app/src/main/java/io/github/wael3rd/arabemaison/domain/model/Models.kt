@@ -87,6 +87,8 @@ data class Settings(
     val reminderMinute: Int = 0,
     /** Les jours de séance (mardi, jeudi, samedi), le rappel annonce la séance du jour. */
     val seanceReminders: Boolean = true,
+    /** Record du défi éclair de l'alphabet, par profil (comme localStorage ar.abcBest.<id> de la PWA). */
+    val abcBest: Map<String, Int> = emptyMap(),
 )
 
 /** Résumé d'une copie de sauvegarde locale. */

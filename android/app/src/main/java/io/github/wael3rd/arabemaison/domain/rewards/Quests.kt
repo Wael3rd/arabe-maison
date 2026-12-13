@@ -11,6 +11,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Random
+import io.github.wael3rd.arabemaison.domain.alphabet.Alphabet
 
 /** Une quête du jour : texte court, progression x/y, faite ou non. */
 data class Quest(
@@ -77,9 +78,10 @@ object Quests {
         val key = Dates.key(today)
         fun isToday(ms: Long): Boolean = ms > 0 && Instant.ofEpochMilli(ms).atZone(zone).toLocalDate() == today
         val xp = p.days[key] ?: 0
-        val doneToday = p.done.filter { isToday(it.value.at) }.keys
+        // L'alphabet (ab:…) a sa propre progression : il ne compte pas dans les quêtes d'étapes et de mots.
+        val doneToday = p.done.filter { !Alphabet.isAbc(it.key) && isToday(it.value.at) }.keys
         val nodes by lazy { PathEngine.allNodes(content).associateBy { it.id } }
-        val wordsToday = p.words.filter { isToday(it.value.t) }
+        val wordsToday = p.words.filter { !Alphabet.isAbc(it.key) && isToday(it.value.t) }
     }
 
     private fun build(k: Kind, c: Ctx, session: SessionDay?): Quest = when (k) {

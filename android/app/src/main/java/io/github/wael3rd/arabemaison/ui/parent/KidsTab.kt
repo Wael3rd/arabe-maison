@@ -42,6 +42,8 @@ import io.github.wael3rd.arabemaison.ui.theme.AppFonts
 import io.github.wael3rd.arabemaison.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.wael3rd.arabemaison.domain.alphabet.Alphabet
+import io.github.wael3rd.arabemaison.ui.home.Stats
 
 /** Texte du résultat d'un import ou d'une restauration. */
 fun describe(r: ImportResult): String {
@@ -129,7 +131,11 @@ private fun KidCard(p: Profile, onExport: () -> Unit) {
             OutlinedTextField(name, { if (it.length <= 20) name = it }, Modifier.weight(1f).testTag("kid-name"), singleLine = true, shape = RoundedCornerShape(14.dp), label = { Text("Prénom") })
         }
         if (name.trim().isNotEmpty() && name.trim() != p.name) ChunkyButton("Renommer", { app.launch { app.repo.editIdentity(p.id, name = name.trim()); app.toast("Prénom changé") } }, Modifier.padding(top = 6.dp), small = true)
-        Muted("⚡ ${p.xp} XP · 🔥 $streak jour${if (streak > 1) "s" else ""} · ${p.done.size} étapes · ${p.words.values.count { it.s >= 3 }} mots bien connus · ❤️ $hearts", Modifier.padding(vertical = 8.dp), size = 14)
+        Muted(
+            "⚡ ${p.xp} XP · 🔥 $streak jour${if (streak > 1) "s" else ""} · ${Stats.lessonsDone(p)} étapes · ${Stats.knownWords(p)} mots bien connus · " +
+                "${Alphabet.knownAll(p.words)} lettres · ❤️ $hearts",
+            Modifier.padding(vertical = 8.dp).testTag("kid-stats-${p.name}"), size = 14,
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ChunkyButton("❤️ Remplir les cœurs", { val now = app.clock.now(); app.update(p.id) { ProfileOps.refillHearts(it, now) }; app.toast("Cœurs remplis") }, kind = ButtonKind.GHOST, small = true)
             ChunkyButton(if (rested) "🛌 Repos posé aujourd'hui" else "🛌 Jour de repos", {

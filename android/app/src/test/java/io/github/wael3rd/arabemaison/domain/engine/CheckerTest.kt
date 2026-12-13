@@ -29,6 +29,7 @@ class CheckerTest {
         is Exercise.BuildFr -> Answer.Tiles(spelling(ex.ans, ex.bank))
         is Exercise.Speak -> Answer.Spoken(true)
         is Exercise.Match, is Exercise.Intro -> Answer.Seen
+        is Exercise.Abc -> error("pas d'alphabet dans le parcours")
     }
 
     private fun spelling(want: List<String>, bank: List<String>): List<Int> {
@@ -49,7 +50,7 @@ class CheckerTest {
         for (ex in all) {
             val r = right(ex)
             val bad: Answer = when (ex) {
-                is Exercise.Intro, is Exercise.Match -> continue
+                is Exercise.Intro, is Exercise.Match, is Exercise.Abc -> continue
                 is Exercise.Speak -> Answer.Spoken(false)
                 is Exercise.Spell, is Exercise.BuildAr, is Exercise.BuildFr -> Answer.Tiles((r as Answer.Tiles).indices.dropLast(1))
                 is Exercise.PickAr -> wrongChoice(ex.opts, (r as Answer.Choice).index)

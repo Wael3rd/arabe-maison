@@ -78,6 +78,7 @@ fun ExerciseView(ex: Exercise, ctx: ExerciseCtx) {
         is Exercise.BuildFr -> BuildFrEx(ex, ctx)
         is Exercise.Fill -> FillEx(ex, ctx)
         is Exercise.TnLine -> TnLineEx(ex, ctx)
+        is Exercise.Abc -> AbcExerciseView(ex.q, ctx)
     }
 }
 
@@ -92,7 +93,7 @@ private fun Lat(text: String, ctx: ExerciseCtx, size: Int = 15) {
 
 /** Liste ou grille d'options ; une seule choisie. [item] dessine l'option [i]. */
 @Composable
-private fun ChoiceEx(
+internal fun ChoiceEx(
     ctx: ExerciseCtx, n: Int, grid: Boolean, onTap: (Int) -> Unit = {}, bubble: (Int) -> String? = { null },
     item: @Composable androidx.compose.foundation.layout.BoxScope.(Int) -> Unit,
 ) {
@@ -165,7 +166,7 @@ private fun IntroEx(ex: Exercise.Intro, ctx: ExerciseCtx) {
 }
 
 @Composable
-private fun LaunchedEffectOnce(block: suspend () -> Unit) {
+internal fun LaunchedEffectOnce(block: suspend () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { block() }
 }
 

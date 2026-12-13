@@ -44,7 +44,10 @@ import io.github.wael3rd.arabemaison.ui.common.Muted
 import io.github.wael3rd.arabemaison.ui.common.Title
 import io.github.wael3rd.arabemaison.ui.common.ToastHost
 import io.github.wael3rd.arabemaison.ui.home.HomeScreen
+import io.github.wael3rd.arabemaison.ui.lesson.AlphabetFlashScreen
+import io.github.wael3rd.arabemaison.ui.lesson.AlphabetLessonScreen
 import io.github.wael3rd.arabemaison.ui.lesson.LessonScreen
+import io.github.wael3rd.arabemaison.ui.lesson.LessonViewModel
 import io.github.wael3rd.arabemaison.ui.parent.ParentScreen
 import io.github.wael3rd.arabemaison.ui.parent.PinDialog
 import io.github.wael3rd.arabemaison.ui.profiles.ProfilesScreen
@@ -127,8 +130,14 @@ private fun AppNav(app: AppController) {
                     nav.navigate("profiles") { popUpTo("home") { inclusive = true } }
                 },
                 onParent = { app.requirePin { nav.navigate("parent") } },
+                onAbc = { k -> nav.navigate("abc/$k") },
+                onFlash = { nav.navigate("abc-flash") },
             )
         }
+        composable("abc/{${LessonViewModel.ARG_ABC}}", arguments = listOf(navArgument(LessonViewModel.ARG_ABC) { type = NavType.IntType })) { e ->
+            AlphabetLessonScreen(step = e.arguments?.getInt(LessonViewModel.ARG_ABC) ?: 0, onExit = { nav.popBackStack() })
+        }
+        composable("abc-flash") { AlphabetFlashScreen(onExit = { nav.popBackStack() }) }
         composable("lesson/{nodeId}", arguments = listOf(navArgument("nodeId") { type = NavType.StringType })) { e ->
             LessonScreen(nodeId = e.arguments?.getString("nodeId"), practice = false, onExit = { nav.popBackStack() })
         }

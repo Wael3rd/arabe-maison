@@ -1,5 +1,6 @@
 package io.github.wael3rd.arabemaison.domain.engine
 
+import io.github.wael3rd.arabemaison.domain.alphabet.AbcChecker
 import io.github.wael3rd.arabemaison.domain.text.ArabicText.normAr
 import io.github.wael3rd.arabemaison.domain.text.ArabicText.normFr
 
@@ -38,6 +39,7 @@ object Checker {
         is Exercise.Speak -> CheckResult(
             ok = (answer as? Answer.Spoken)?.ok == true, solution = ex.target.ar, solutionIsArabic = true, noHeart = true,
         )
+        is Exercise.Abc -> AbcChecker.check(ex.q, answer)
     }
 
     private class Sol(val text: String, val arabic: Boolean)

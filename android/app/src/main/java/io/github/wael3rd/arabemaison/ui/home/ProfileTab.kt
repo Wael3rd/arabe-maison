@@ -58,7 +58,7 @@ fun ProfileTab(onSwitch: () -> Unit, onParent: () -> Unit) {
     val me = st.me ?: return
     val today = app.today()
     val streak = ProfileOps.streak(me, today).second
-    val lessons = me.done.size
+    val lessons = Stats.lessonsDone(me)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Avatar(me.avatar, me.color, 84.dp)

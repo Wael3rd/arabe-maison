@@ -1,6 +1,7 @@
 package io.github.wael3rd.arabemaison.ui.home
 
 import io.github.wael3rd.arabemaison.domain.Dates
+import io.github.wael3rd.arabemaison.domain.alphabet.Alphabet
 import io.github.wael3rd.arabemaison.domain.model.Profile
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -8,8 +9,11 @@ import java.time.YearMonth
 
 /** Calculs de l'écran Profil et de la Ligue (purs, testables). */
 object Stats {
-    /** Mots bien connus : force ≥ 3. */
-    fun knownWords(p: Profile): Int = p.words.values.count { it.s >= 3 }
+    /** Mots bien connus : force ≥ 3 (les lettres de l'alphabet, ab:…, sont comptées à part). */
+    fun knownWords(p: Profile): Int = p.words.count { (id, w) -> !Alphabet.isAbc(id) && w.s >= 3 }
+
+    /** Étapes réussies du parcours (les étapes de l'alphabet, ab:…, sont comptées à part). */
+    fun lessonsDone(p: Profile): Int = p.done.keys.count { !Alphabet.isAbc(it) }
 
     /** Jours restants dans la semaine de la ligue (lundi : 7 ... dimanche : 1). */
     fun leagueDaysLeft(today: LocalDate): Int = 8 - today.dayOfWeek.value

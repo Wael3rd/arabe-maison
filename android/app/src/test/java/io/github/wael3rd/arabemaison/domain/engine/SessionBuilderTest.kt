@@ -66,6 +66,7 @@ class SessionBuilderTest {
             }
             is Exercise.Speak -> assertTrue(msg, normAr(ex.target.ar).length >= 2)
             is Exercise.Intro -> Unit
+            is Exercise.Abc -> org.junit.Assert.fail("$msg : pas d'alphabet dans le parcours")
         }
     }
 

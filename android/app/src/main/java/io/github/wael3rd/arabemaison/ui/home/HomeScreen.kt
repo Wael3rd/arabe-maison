@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,13 +51,20 @@ import io.github.wael3rd.arabemaison.ui.theme.LocalReduceMotion
 import io.github.wael3rd.arabemaison.ui.theme.Palette
 import kotlinx.coroutines.delay
 
-private enum class HomeTab(val emoji: String, val label: String) {
-    PATH("🗺️", "Parcours"), PRACTICE("🏋️", "Entraîne-toi"), LEAGUE("🏅", "Ligue"), ME("🙂", "Profil")
+/** [arabic] : l'icône est du texte arabe (« أ ب » de l'onglet Alphabet), pas un emoji. */
+private enum class HomeTab(val emoji: String, val label: String, val arabic: Boolean = false) {
+    PATH("🗺️", "Parcours"), ABC("أ ب", "Alphabet", arabic = true), PRACTICE("🏋️", "Entraîne-toi"), LEAGUE("🏅", "Ligue"), ME("🙂", "Profil")
 }
 
-/** Accueil à onglets : barre du haut (joueur, série, XP, cœurs) et quatre onglets. */
+/**
+ * Accueil à onglets : barre du haut (joueur, série, XP, cœurs) et cinq onglets.
+ * [onAbc] : étape de l'alphabet à jouer (index), [onFlash] : défi éclair de l'alphabet.
+ */
 @Composable
-fun HomeScreen(onLesson: (String) -> Unit, onPractice: () -> Unit, onSwitch: () -> Unit, onParent: () -> Unit) {
+fun HomeScreen(
+    onLesson: (String) -> Unit, onPractice: () -> Unit, onSwitch: () -> Unit, onParent: () -> Unit,
+    onAbc: (Int) -> Unit = {}, onFlash: () -> Unit = {},
+) {
     val app = LocalApp.current
     val st by app.state.collectAsState()
     val content by app.content.collectAsState()
@@ -87,6 +96,7 @@ fun HomeScreen(onLesson: (String) -> Unit, onPractice: () -> Unit, onSwitch: () 
                             Box(Modifier.widthIn(max = ContentMaxWidth).fillMaxSize()) {
                                 when (t) {
                                     HomeTab.PATH -> PathTab(onLesson, onPractice)
+                                    HomeTab.ABC -> AlphabetTab(active = tab == HomeTab.ABC, onEtape = onAbc, onFlash = onFlash, onPractice = onPractice)
                                     HomeTab.PRACTICE -> PracticeTab(onPractice)
                                     HomeTab.LEAGUE -> LeagueTab()
                                     HomeTab.ME -> ProfileTab(onSwitch, onParent)
@@ -148,7 +158,18 @@ private fun TabButton(t: HomeTab, on: Boolean, modifier: Modifier, onClick: () -
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(t.emoji, fontSize = 24.sp, modifier = Modifier.alpha(if (on) 1f else 0.7f))
+        if (t.arabic) {
+            // Une case de la taille exacte d'un emoji (invisible) : les libellés des onglets restent alignés.
+            Box(contentAlignment = Alignment.Center) {
+                Text("🙂", fontSize = 24.sp, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        t.emoji, Modifier.wrapContentSize(unbounded = true).alpha(if (on) 1f else 0.7f), color = if (on) Palette.blueDark else Palette.ink,
+                        fontFamily = AppFonts.arabic, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1, softWrap = false,
+                    )
+                }
+            }
+        } else Text(t.emoji, fontSize = 24.sp, modifier = Modifier.alpha(if (on) 1f else 0.7f))
         Text(
             t.label, color = if (on) Palette.blueDark else Palette.ink2, fontFamily = AppFonts.latin,
             fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1,

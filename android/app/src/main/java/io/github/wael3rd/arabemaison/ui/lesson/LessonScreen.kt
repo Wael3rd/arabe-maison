@@ -74,6 +74,17 @@ fun LessonScreen(nodeId: String?, practice: Boolean, onExit: () -> Unit) {
     LessonContent(vm, ui, settings, onExit)
 }
 
+/** Une étape de l'alphabet ([step] : index dans Alphabet.ETAPES), jouée dans le même écran de leçon. */
+@Composable
+fun AlphabetLessonScreen(step: Int, onExit: () -> Unit) {
+    val vm: LessonViewModel = hiltViewModel()
+    LaunchedEffect(step) { vm.startAbc(step) }
+    val ui by vm.ui.collectAsState()
+    val settings by vm.settings.collectAsState()
+    LaunchedEffect(ui.phase) { if (ui.phase == Phase.EXITED) onExit() }
+    LessonContent(vm, ui, settings, onExit)
+}
+
 @Composable
 private fun LessonContent(vm: LessonViewModel, ui: LessonUi, settings: Settings, onExit: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Palette.bg)) {
@@ -189,9 +200,11 @@ private fun Footer(ui: LessonUi, onMain: () -> Unit) {
                     else Text(b.title, color = tint, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, fontFamily = AppFonts.latin)
                     b.sub?.let { Text(it, color = Palette.ink2, fontSize = 14.sp) }
                     if (b.solution.isNotBlank()) {
-                        if (b.solutionArabic) ArText(b.solution, size = 24.sp, color = tint, align = TextAlign.Start)
+                        if (b.solutionArabic && b.solutionHits.isNotEmpty()) ArHits(b.solution, b.solutionHits, size = 26.sp, color = Palette.ink, align = TextAlign.Start)
+                        else if (b.solutionArabic) ArText(b.solution, size = 24.sp, color = tint, align = TextAlign.Start)
                         else Text(b.solution, color = tint, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     }
+                    if (b.solutionNote.isNotBlank()) Text(b.solutionNote, color = tint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

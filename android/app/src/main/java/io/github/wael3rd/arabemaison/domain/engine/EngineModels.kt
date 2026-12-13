@@ -3,6 +3,7 @@ package io.github.wael3rd.arabemaison.domain.engine
 import io.github.wael3rd.arabemaison.content.CourseUnit
 import io.github.wael3rd.arabemaison.content.DialogueLine
 import io.github.wael3rd.arabemaison.content.Word
+import io.github.wael3rd.arabemaison.domain.alphabet.AbcEx
 
 /** Types d'étapes du parcours (js/engine.js NODE_ICON / NODE_LABEL). */
 enum class NodeType(val icon: String, val label: String, val xp: Int) {
@@ -68,6 +69,8 @@ data class SpeakTarget(val wordId: String?, val ar: String, val lat: String = ""
 /** Un exercice d'une leçon (js/engine.js X.*). [words] : mots dont la force bouge selon la réponse. */
 sealed interface Exercise {
     val words: List<Word>
+    /** Identifiants dont la force bouge selon la réponse : ceux de [words], ou la lettre d'un exercice de l'alphabet. */
+    val progressIds: List<String> get() = words.map { it.id }
 
     data class Intro(val w: Word) : Exercise { override val words get() = listOf(w) }
     /** Choisir l'arabe pour un mot français. [pic] : options avec images (emoji). */
@@ -95,6 +98,11 @@ sealed interface Exercise {
     data class Fill(val line: DialogueLine, val toks: List<String>, val idx: Int, val opts: List<String>) : Exercise { override val words get() = emptyList<Word>() }
     /** Une réplique en tunisien : choisir le sens. */
     data class TnLine(val line: DialogueLine, val opts: List<DialogueLine>) : Exercise { override val words get() = emptyList<Word>() }
+    /** Un exercice de l'alphabet (domain/alphabet) : sa force porte sur la lettre (ab:…), jamais sur un mot du cours. */
+    data class Abc(val q: AbcEx) : Exercise {
+        override val words get() = emptyList<Word>()
+        override val progressIds get() = listOf(q.letter.id)
+    }
 }
 
 /** Réponse de l'enfant, selon l'exercice. */
@@ -105,11 +113,14 @@ sealed interface Answer {
     /** Résultat du micro : [ok] reconnu, ou passé. */
     data class Spoken(val ok: Boolean) : Answer
     data object Seen : Answer
+    /** Tracé au doigt : part de la lettre couverte et part du tracé posée sur la lettre (0..1). */
+    data class Traced(val cover: Float, val prec: Float) : Answer
 }
 
 /**
  * Résultat d'une vérification. [solution] : texte de la bonne réponse à afficher en cas d'erreur
  * ([solutionIsArabic] pour la police et le sens d'écriture). [noHeart] : une erreur sans perte de cœur (micro).
+ * [solutionNote] : précision en français sous la solution ; [solutionHits] : passages de la solution en rouge.
  */
 data class CheckResult(
     val ok: Boolean,
@@ -117,4 +128,6 @@ data class CheckResult(
     val solutionIsArabic: Boolean = false,
     val noHeart: Boolean = false,
     val silent: Boolean = false,
+    val solutionNote: String = "",
+    val solutionHits: List<IntRange> = emptyList(),
 )
