@@ -16,13 +16,16 @@ const PERSOS = ['repos', 'parle', 'content', 'fete', 'etonne', 'triste', 'reflec
   .flatMap(s => ['fennec', ...(s === 'niveau' ? [] : ['herisson'])].map(w => `persos/${w}_${s}.json`));
 async function cacheMedia(c) {
   try {
-    await c.addAll(PERSOS);
+    await c.addAll(PERSOS.map(fresh));
     const ix = await (await fetch('audio/tn/index.json', { cache: 'no-cache' })).json();
-    await c.addAll([...new Set(Object.values(ix.byText || {}))].map(id => `audio/tn/${id}.mp3?v=${ix.v}`));
+    await c.addAll([...new Set(Object.values(ix.byText || {}))].map(id => fresh(`audio/tn/${id}.mp3?v=${ix.v}`)));
   } catch (err) { console.warn('cache des voix et personnages incomplet', err); }
 }
+// Toujours depuis le serveur, jamais depuis le cache HTTP du navigateur : sinon une copie hors ligne
+// toute neuve pourrait mélanger des fichiers de l'ancienne version et de la nouvelle.
+const fresh = u => new Request(u, { cache: 'reload' });
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL).then(() => cacheMedia(c))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(fresh)).then(() => cacheMedia(c))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -34,7 +37,8 @@ self.addEventListener('fetch', e => {
   if (url.pathname.endsWith('relais-jeton.json')) return;
   // Contenu et code : réseau d'abord (mises à jour immédiates), cache si hors ligne.
   if (/content\.json$|audio\/tn\/index\.json$|\.js$|\.css$|\.html$|\/$/.test(url.pathname)) {
-    e.respondWith(fetch(e.request).then(r => {
+    // no-cache : le serveur confirme chaque fichier (réponse 304 légère s'il n'a pas changé), donc tout le code vient de la même version.
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
       const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
     return;
