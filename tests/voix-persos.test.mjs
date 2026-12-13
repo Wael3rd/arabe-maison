@@ -34,7 +34,7 @@ test('chaque extrait de l’index existe', () => {
 
 test('les personnages du service worker existent et sont des animations Lottie', () => {
   const sw = readFileSync(new URL('sw.js', root), 'utf8');
-  assert.match(sw, /'js\/persos\.js', 'js\/vendor\/lottie\.min\.js'/);
+  assert.match(sw, /'js\/persos\.js', 'js\/dual\.js', 'js\/vendor\/lottie\.min\.js'/);
   const states = ['repos', 'parle', 'content', 'fete', 'etonne', 'triste', 'reflechit', 'salut', 'niveau'];
   const files = states.flatMap(s => ['fennec', ...(s === 'niveau' ? [] : ['herisson'])].map(w => `persos/${w}_${s}.json`));
   assert.equal(files.length, 17);

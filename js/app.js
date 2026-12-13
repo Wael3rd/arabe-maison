@@ -3,6 +3,7 @@ import { $, esc, h, md, modal, toast, mascot, confetti, sfx, todayKey, weekKey, 
 import { store } from './store.js';
 import { tts, lineTn } from './tts.js';
 import './persos.js';
+import { switchHtml, wordRow, lineRow } from './dual.js';
 import { nodeState, buildSession, runSession, nodeXp, unitNodes, DAYS } from './engine.js';
 import { openParent, requirePin } from './parent.js';
 import { cloud, initCloud, syncNow, signIn } from './cloud.js';
@@ -282,13 +283,12 @@ function endScreen({ xp, r, fail, heart, goalHit }) {
 
 /* ---------------- guide d'unité ---------------- */
 export function openGuide(u) {
-  const vrow = w => `<div class="vrow"><span class="emo">${w.emoji || ''}</span><div class="fr">${esc(w.fr)}<small>${esc(w.lat)}${w.tnLat ? ` · 🇹🇳 ${esc(w.tnLat)}` : ''}</small></div>
-    <span class="ar">${esc(w.ar)}</span><button class="speak" data-say="${esc(w.ar)}">🔊</button></div>`;
   const m = modal(`<div class="muted" style="font-weight:800">GUIDE · UNITÉ ${u.num}</div><h2>${u.icon} ${esc(u.title)}</h2>
     <p>${esc(u.goal)}</p>
     ${u.notes ? `<div class="tip md">💡 ${md(u.notes)}</div>` : ''}
-    ${u.vocab?.length ? `<h3 class="section-t">Vocabulaire</h3><div class="vocab-list">${u.vocab.map(vrow).join('')}</div>` : ''}
-    ${u.dialogue?.length ? `<h3 class="section-t">Dialogue</h3><div class="vocab-list">${u.dialogue.map(l => `<div class="vrow"><b>${esc(l.who)}</b><div class="fr">${esc(l.fr)}<small>🇹🇳 ${esc(l.tnLat)}</small></div><span class="ar" style="font-size:22px;max-width:55%">${esc(l.ar)}</span><button class="speak" data-say="${esc(l.ar)}">🔊</button>${lineTn(l) && store.settings.speakTn ? `<button class="speak" data-say="${esc(lineTn(l))}" aria-label="Écouter en tunisien">🇹🇳</button>` : ''}</div>`).join('')}</div>` : ''}
+    <div class="dual-bar">${switchHtml()}</div>
+    ${u.vocab?.length ? `<h3 class="section-t">Vocabulaire</h3><div class="vocab-list">${u.vocab.map(w => wordRow(w)).join('')}</div>` : ''}
+    ${u.dialogue?.length ? `<h3 class="section-t">Dialogue</h3><div class="vocab-list">${u.dialogue.map(lineRow).join('')}</div>` : ''}
     ${u.dialogueNote ? `<div class="md muted">${md(u.dialogueNote)}</div>` : ''}
     ${['jeudi', 'samedi'].map(d => u.cahier?.[d]?.length ? `<h3 class="section-t">${CAHIER_T[d][0]} Cahier : ${CAHIER_T[d][1].toLowerCase()}</h3><p class="muted">${CAHIER_T[d][2]}</p>${cahierHtml(u, d)}` : '').join('')}
     <div class="row"><button class="btn ghost" data-x>Fermer</button></div>`);
@@ -333,11 +333,11 @@ function practiceTab(main) {
     <div style="flex:1"><h2>Entraînement personnalisé</h2><p class="muted" style="margin:4px 0 12px">Les mots que tu connais le moins bien reviennent en priorité. Gagne ❤️ +1.</p>
     <button class="btn blue" data-p>C'est parti</button></div></div>`));
   main.querySelector('[data-p]').onclick = startPractice;
-  main.append(h(`<h3 class="section-t">Mes mots (${strong}/${pool.length} bien connus)</h3>`));
+  main.append(h(`<div class="section-row"><h3 class="section-t">Mes mots (${strong}/${pool.length} bien connus)</h3>${switchHtml()}</div>`));
   const list = h('<div class="vocab-list"></div>');
   pool.slice().sort((a, b) => store.word(a.id).s - store.word(b.id).s).forEach(w => {
     const s = store.word(w.id).s;
-    list.append(h(`<div class="vrow"><span class="emo">${w.emoji || ''}</span><div class="fr">${esc(w.fr)}<small>${'●'.repeat(s)}${'○'.repeat(5 - s)}</small></div><span class="ar">${esc(w.ar)}</span><button class="speak" data-say="${esc(w.ar)}">🔊</button></div>`));
+    list.append(h(wordRow(w, `<span class="dots"> ${'●'.repeat(s)}${'○'.repeat(5 - s)}</span>`)));
   });
   main.append(list);
   main.append(h('<h3 class="section-t">Guides des unités</h3>'));

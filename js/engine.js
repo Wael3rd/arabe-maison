@@ -2,6 +2,7 @@
 import { esc, h, shuffle, pick, sample, arLetters, tokensAr, tokensFr, normAr, normFr, similarity, mascot, whoOfLine, sfx, ask, arWrap, speechMatch, micLog } from './util.js';
 import { store } from './store.js';
 import { tts, stt, lineTn } from './tts.js';
+import { switchHtml, dualAttrs, dualSpeak, speakBox } from './dual.js';
 
 /* =========================================================
    1. LE PARCOURS
@@ -220,15 +221,17 @@ function bindSpeak(el) {
 const R = {
   intro(ex, ready) {
     const w = ex.w;
-    const el = h(`<div><h1>Nouveau mot</h1><div class="card-intro">
+    const el = h(`<div><h1>Nouveau mot</h1><div class="card-intro dual" ${dualAttrs(w.ar, w.tn)}>
+      ${w.tn ? switchHtml() : ''}
       ${w.emoji ? `<div class="emo">${w.emoji}</div>` : ''}
-      <div class="ar">${esc(w.ar)}</div>${w.lat ? `<div class="lat" style="font-size:20px">${esc(w.lat)}</div>` : ''}
+      <div class="ar d-ar">${esc(w.ar)}</div>${w.tn ? `<div class="ar d-tn">${esc(w.tn)}</div>` : ''}
+      ${w.lat ? `<div class="lat d-ar">${esc(w.lat)}</div>` : ''}${w.tnLat ? `<div class="lat d-tn">${esc(w.tnLat)}</div>` : ''}
       <div class="fr" style="margin-top:10px">${esc(w.fr)}</div>
-      <div class="bigspeak" style="margin:16px 0 0">${spk(w.ar)}${spk(w.ar, 'slow')}</div>
-      ${w.tnLat || w.tn ? `<div class="tnbox"><span class="flag">🇹🇳</span><div><b>En tunisien</b><br>${w.tn ? arSpan(w.tn) : ''} ${w.tnLat ? `<span class="lat">${esc(w.tnLat)}</span>` : ''}</div>${w.tn && store.settings.speakTn ? spk(w.tn) : ''}</div>` : ''}
+      <div class="bigspeak" style="margin:16px 0 0">${dualSpeak()}${dualSpeak(true)}</div>
       ${w.note ? `<div class="note-hint muted">${arWrap(esc(w.note))}</div>` : ''}
     </div></div>`);
-    bindSpeak(el); setTimeout(() => tts.speak(w.ar), 250); ready(true, 'Continuer');
+    const card = el.querySelector('.card-intro');
+    setTimeout(() => speakBox(card), 250); ready(true, 'Continuer');
     return { el, check: () => ({ ok: true, silent: true }) };
   },
 

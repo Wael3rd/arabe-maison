@@ -221,11 +221,11 @@ async function playClip(id, text, { slow = false, el, noKara = false, onStart, o
   });
 }
 
-let warned = false;
+let warned = false, arMuet = false;
 function noVoice() {
   if (warned) return;
   warned = true;
-  toast('Pas de voix arabe sur cet appareil : on entend le tunisien enregistré quand il existe. Voir Espace parent › Réglages.', 6000);
+  toast('Pas de voix arabe littéraire sur cet appareil : on affiche et on entend le tunisien. Voir Espace parent › Réglages.', 6000);
 }
 
 export { kara, clipsReady };
@@ -305,7 +305,11 @@ export const tts = {
     const tn = tnFor(text), id = tn && clipFor(tn);
     if (!id) { const t = performance.now(); onStart?.(t); onEnd?.(t); return Promise.resolve(); }
     noVoice();
-    return playClip(id, text, { slow, noKara: true, onStart, onEnd }).then(() => {});
+    if (!arMuet) { arMuet = true; document.dispatchEvent(new CustomEvent('ar-muet')); }
+    // Un bloc bilingue affiché vient de passer en tunisien : karaoké sur le texte qu'on entend.
+    const box = [...document.querySelectorAll('.dual')].find(d => d.dataset.ar === text && d.offsetParent !== null);
+    const el = box && [...box.querySelectorAll('.ar.d-tn')].find(e => e.closest('.dual') === box && e.offsetParent !== null);
+    return playClip(id, text, { slow, el: el || undefined, noKara: !el, onStart, onEnd }).then(() => {});
   },
   stop() { stopAll(); },
 };

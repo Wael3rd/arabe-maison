@@ -359,3 +359,27 @@ button.day-chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .miclog{width:100%;border-collapse:collapse;font-size:14px}
 .miclog td,.miclog th{padding:6px 4px;border-bottom:1px solid #E5E5E5;text-align:right;vertical-align:top}
 .miclog .ar{font-size:18px}
+
+/* bascule littéraire / tunisien (js/dual.js) : vert pour le littéraire, rouge tunisien pour le tunisien */
+.dual{--dc:var(--green-d);--dbg:#EEF9F3}
+.dual[data-mode=tn]{--dc:#D9101F;--dbg:#FFF1F1}
+.dual[data-mode=ar] .d-tn,.dual[data-mode=tn] .d-ar{display:none}
+.dual-switch{--dc:var(--green-d);display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:#F1EEE8;border:2px solid var(--line)}
+.dual-switch[data-mode=tn]{--dc:#D9101F}
+.dual-switch button{border:0;background:none;font:inherit;font-weight:900;font-size:16px;color:var(--ink-2);padding:8px 16px;min-height:44px;border-radius:999px;cursor:pointer}
+.dual-switch button[aria-pressed=true]{background:var(--dc);color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.dual-switch button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.card-intro.dual{background:var(--dbg);border:3px solid var(--dc);border-radius:24px;padding:14px 12px 18px;transition:background-color .25s,border-color .25s}
+.card-intro.dual[data-solo]{background:none;border:0;padding:10px 0}
+.card-intro .dual-switch{margin-bottom:6px}
+.card-intro.dual .ar,.card-intro.dual .lat{color:var(--dc)}
+.card-intro.dual .lat{font-size:20px;font-weight:700}
+.vrow.dual{border-inline-start:6px solid var(--dc)}
+.vrow.dual .ar{color:var(--dc)}
+.vrow .who{font-size:20px;color:var(--ink-2);width:24px;text-align:center}
+.vrow.line .ar{font-size:22px;max-width:55%}
+.vrow .dots{color:var(--gold-d);letter-spacing:1px}
+.dual-bar{display:flex;justify-content:center;margin:16px 0 0}
+.section-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:26px 0 12px}
+.section-row .section-t{margin:0}
+@media (prefers-reduced-motion: reduce){.card-intro.dual{transition:none}}

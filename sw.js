@@ -1,9 +1,9 @@
 // Service worker : l'appli marche hors ligne ; content.json est toujours rafraîchi quand le réseau est là.
-const VERSION = 'arabe-v15';
+const VERSION = 'arabe-v16';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/engine.js', 'js/parent.js', 'js/store.js', 'js/tts.js', 'js/util.js', 'js/sync.js', 'js/cloud.js', 'js/relay.js', 'js/firebase-config.js',
-  'js/persos.js', 'js/vendor/lottie.min.js',
+  'js/persos.js', 'js/dual.js', 'js/vendor/lottie.min.js',
   'content.json', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/noto-naskh-arabic-arabic-400-normal.woff2', 'fonts/noto-naskh-arabic-arabic-700-normal.woff2',
   'fonts/nunito-latin-400-normal.woff2', 'fonts/nunito-latin-700-normal.woff2',
