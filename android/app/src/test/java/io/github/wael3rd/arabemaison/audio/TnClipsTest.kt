@@ -24,6 +24,16 @@ class TnClipsTest {
         lines.forEach { assertWithMessage(it.tnLat).that(clips.fileFor(it.tn)).isNotNull() }
     }
 
+    /** Deux répliques au même texte joueraient le même extrait, donc parfois la voix de l'autre personnage. */
+    @Test fun everyDialogueLinePlaysItsOwnRecording() {
+        TestSupport.content.units.forEach { u ->
+            u.dialogue.indices.forEach { i ->
+                val id = "${u.id}d$i"
+                assertWithMessage(id).that(clips.fileFor(clips.lines.getValue(id))).isEqualTo(id)
+            }
+        }
+    }
+
     @Test fun everyIndexedFileExists() {
         val raw = File(dir, "index.json").readText()
         val files = Regex("\"(u\\d+[wd]\\d+)\"").findAll(raw).map { it.groupValues[1] }.toSet()
