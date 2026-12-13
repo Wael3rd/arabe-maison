@@ -74,8 +74,10 @@ fun ProfilesScreen(onPicked: () -> Unit, onParent: () -> Unit) {
     val sync by app.account.status.collectAsState()
     var creating by rememberSaveable { mutableStateOf(false) }
     val ps = st.profiles
-    // Encart « garde ta progression » : seulement après une première étape réussie.
-    val showAccountBox = app.account.configured && sync.user == null && ps.any { it.done.isNotEmpty() }
+    // Encart compte Google : dès l'accueil vide (retrouver la progression d'un compte existant, comme la version web),
+    // puis après une première étape réussie (garder sa progression).
+    val firstRun = ps.isEmpty()
+    val showAccountBox = app.account.configured && sync.user == null && (firstRun || ps.any { it.done.isNotEmpty() })
     val signIn = rememberSignIn()
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -107,9 +109,16 @@ fun ProfilesScreen(onPicked: () -> Unit, onParent: () -> Unit) {
             )
             SyncLine()
             if (showAccountBox) AppCard(Modifier.padding(top = 8.dp).widthIn(max = 460.dp)) {
-                Text("☁️ Garde ta progression avec un compte Google", color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                Muted("Avec le compte Google de la famille, la progression des enfants est sauvegardée et retrouvée sur la tablette, le téléphone…", Modifier.padding(vertical = 6.dp))
-                ChunkyButton("Se connecter avec Google", signIn, Modifier.fillMaxWidth(), kind = ButtonKind.BLUE)
+                Text(
+                    if (firstRun) "☁️ Déjà un compte famille ?" else "☁️ Garde ta progression avec un compte Google",
+                    color = Palette.ink, fontFamily = AppFonts.latin, fontWeight = FontWeight.Black, fontSize = 17.sp,
+                )
+                Muted(
+                    if (firstRun) "Connecte-toi avec le compte Google utilisé sur la version web ou sur un autre appareil : les profils et leur progression arrivent tout seuls. Ne crée pas de profil avant."
+                    else "Avec le compte Google de la famille, la progression des enfants est sauvegardée et retrouvée sur la tablette, le téléphone…",
+                    Modifier.padding(vertical = 6.dp),
+                )
+                ChunkyButton("Se connecter avec Google", signIn, Modifier.fillMaxWidth().testTag("welcome-sign-in"), kind = ButtonKind.BLUE)
             }
         }
     }

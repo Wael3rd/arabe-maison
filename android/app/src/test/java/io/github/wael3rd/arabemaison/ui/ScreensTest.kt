@@ -72,6 +72,20 @@ class ScreensTest {
         assertThat(picked).isEqualTo(1)
     }
 
+    @Test fun `accueil vide - connexion a un compte existant proposee si la connexion est activee`() {
+        val on = TestEnv(configured = true)
+        host(on) { ProfilesScreen(onPicked = {}, onParent = {}) }
+        rule.onNodeWithText("☁️ Déjà un compte famille ?").assertExists()
+        rule.onNodeWithTag("welcome-sign-in").assertExists()
+    }
+
+    @Test fun `accueil vide - pas de bouton de connexion si elle n'est pas activee`() {
+        val off = TestEnv(configured = false)
+        host(off) { ProfilesScreen(onPicked = {}, onParent = {}) }
+        rule.onNodeWithText("Bienvenue !").assertIsDisplayed()
+        rule.onNodeWithTag("welcome-sign-in").assertDoesNotExist()
+    }
+
     @Test fun `profils - carte avec serie, XP et position, et bouton nouveau jusqu'a 4`() {
         val env = TestEnv()
         runBlocking { env.repo.addProfile("Lina", "🦊", "#FFE3C2") }
