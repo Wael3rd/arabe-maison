@@ -172,9 +172,9 @@ function clipUrl(id) {
 const voix = (text, on) => document.dispatchEvent(new CustomEvent('voix', { detail: { text, on } }));
 
 let player = null, seq = 0, speaking = null;
-function stopAll() {
+function stopAll(cancelSynth = true) {
   seq++;
-  synth?.cancel();
+  if (cancelSynth) synth?.cancel();
   if (player) { player._stopped = true; player.pause(); player = null; }
   kara.reset();
   if (speaking !== null) { voix(speaking, false); speaking = null; }
@@ -250,28 +250,21 @@ export const tts = {
    *  slow = mode tortue. el = élément à surligner (karaoké), trouvé tout seul sinon. */
   speak(text, opts = {}) {
     if (!text) return Promise.resolve();
-    stopAll();
-    let id = clipFor(text);
-    // Pas de voix arabe sur l'appareil : on fait entendre la version tunisienne enregistrée (sans karaoké, le texte diffère).
-    if (!id && this.noArabicVoice()) {
-      const tn = tnFor(text);
-      if (tn) { id = clipFor(tn); opts = { ...opts, noKara: true }; noVoice(); }
+    const id = clipFor(text);
+    if (!id) {
+      // Voix de l'appareil : exactement comme avant (un seul cancel, fait par speakDevice).
+      stopAll(false);
+      return this.speakDevice(text, opts);
     }
-    if (!id) return this.speakDevice(text, opts);
+    stopAll();
     const my = seq;
     return playClip(id, text, opts).then(played => (played || my !== seq ? undefined : this.speakDevice(text, opts)));
   },
-  /** L'appareil a des voix, mais aucune en arabe. */
-  noArabicVoice() { refresh(); return !!synth && voices.length > 0 && !this.voice(); },
-  /** Voix de l'appareil (Web Speech API). */
+  /** Voix de l'appareil (Web Speech API), comme dans la v13. Si l'appareil n'a rien pu lire (Chrome sans voix arabe
+   *  sur PC : fin immédiate ou erreur), on fait entendre la version tunisienne enregistrée, quand elle existe. */
   speakDevice(text, { slow = false, rate, el, noKara = false, onStart, onEnd } = {}) {
-    if (!synth || !text) return Promise.resolve();
-    // L'appareil a des voix, mais aucune en arabe : le navigateur se tairait et le karaoké s'allumerait d'un coup.
-    if (this.noArabicVoice()) {
-      noVoice();
-      const t = performance.now(); onStart?.(t); onEnd?.(t);   // comme avant : début et fin aussitôt (synchro voix)
-      return Promise.resolve();
-    }
+    if (!text) return Promise.resolve();
+    if (!synth) return this.fallbackTn(text, { slow, onStart, onEnd });
     return new Promise(res => {
       try {
         synth.cancel();
@@ -285,14 +278,34 @@ export const tts = {
         if (onEnd) u.addEventListener('end', () => onEnd(performance.now()));
         if (target) kara.attach(u, target, text);
         let done = false;
-        const my = seq;   // une lecture plus récente remet seq à jour : on ne touche plus à son état
-        const finish = () => { if (done) return; done = true; if (my === seq && speaking === text) { voix(text, false); speaking = null; } res(); };
-        u.addEventListener('start', () => { if (my === seq) { speaking = text; voix(text, true); } });
-        u.addEventListener('end', finish); u.addEventListener('error', () => { if (kara.u === u) kara.reset(); finish(); });
+        const my = seq, t0 = performance.now();   // une lecture plus récente change seq : on ne touche plus à son état
+        let t1 = 0;                                 // début réel de la lecture
+        const finish = (failed = false) => {
+          if (done) return;
+          done = true;
+          if (my === seq && speaking === text) { voix(text, false); speaking = null; }
+          // Rien n'a été lu (sans voix arabe déclarée) : secours en tunisien, seulement si personne n'a relancé autre chose.
+          const now = performance.now(), silent = t1 ? now - t1 < 60 : now - t0 < 150;
+          if (my === seq && !v && (failed || silent)) {
+            if (kara.u === u) kara.reset();
+            return this.fallbackTn(text, { slow }).then(res);
+          }
+          res();
+        };
+        u.addEventListener('start', () => { t1 = performance.now(); if (my === seq) { speaking = text; voix(text, true); } });
+        u.addEventListener('end', () => finish());
+        u.addEventListener('error', e => { if (kara.u === u) kara.reset(); finish(!/interrupted|canceled/.test(e.error || '')); });
         synth.speak(u);
-        setTimeout(finish, 15000);
+        setTimeout(() => finish(), 15000);
       } catch (e) { console.warn(e); res(); }
     });
+  },
+  /** Version tunisienne enregistrée d'un texte en arabe standard (sans karaoké : le texte affiché diffère). */
+  fallbackTn(text, { slow = false, onStart, onEnd } = {}) {
+    const tn = tnFor(text), id = tn && clipFor(tn);
+    if (!id) { const t = performance.now(); onStart?.(t); onEnd?.(t); return Promise.resolve(); }
+    noVoice();
+    return playClip(id, text, { slow, noKara: true, onStart, onEnd }).then(() => {});
   },
   stop() { stopAll(); },
 };
