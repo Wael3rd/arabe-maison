@@ -58,8 +58,11 @@ La synchro se fait toute seule (à l'ouverture, après chaque leçon, toutes les
 | `js/parent.js` | Espace parent : carnet, éditeur, réglages, publication GitHub |
 | `js/store.js` | Progression, XP, série, cœurs (stockés sur l'appareil) |
 | `js/cloud.js` | Synchronisation de la progression entre appareils (dépôt GitHub privé) |
-| `js/tts.js` | Synthèse vocale et reconnaissance vocale du navigateur |
-| `sw.js` | Fonctionnement hors ligne |
+| `js/tts.js` | Voix : extraits tunisiens enregistrés s'ils existent, sinon synthèse vocale du navigateur ; reconnaissance vocale |
+| `audio/tn/` | Voix tunisiennes enregistrées (Lahajati : Farah pour Sarah, Badr pour Youssef) et leur index `index.json` |
+| `js/persos.js`, `persos/` | Sarah la fennec et Youssef le hérisson, animés avec lottie-web (`js/vendor/`, licence MIT) |
+| `sw.js` | Fonctionnement hors ligne (voix et personnages compris) |
+| `tests/` | Contrôles des voix et des personnages : `node --test tests/` |
 
 Sans synchro, la progression reste sur l'appareil (sauvegarde possible dans Espace parent › Enfants).
 

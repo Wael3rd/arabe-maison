@@ -41,8 +41,11 @@ const kara = {
     this.el = el; this.u = u; this.prepare(el);
     const mine = () => this.u === u;
     const rate = u.rate || 1;
-    this.est = this.spans.reduce((a, sp) => a + this.dur(sp, rate), 0);
-    const off = () => Math.max(0, +store.settings.karaOffset || 0);
+    // Enregistrement : on connaît sa durée, les mots se partagent ce temps (ni décalage ni calibrage).
+    const fit = u.durMs ? u.durMs / Math.max(1, this.spans.reduce((a, sp) => a + this.dur1(sp.textContent, rate), 0)) : 0;
+    const dur = sp => (fit ? fit * this.dur1(sp.textContent, rate) : this.dur(sp, rate));
+    this.est = this.spans.reduce((a, sp) => a + dur(sp), 0);
+    const off = () => (u.clip ? 0 : Math.max(0, +store.settings.karaOffset || 0));
     this.bmode = false;
     // Mode estimé : on programme tous les mots à l'avance.
     const playFrom = i => {
@@ -50,7 +53,7 @@ const kara = {
       this.spans.forEach((sp, j) => { if (j < i) this.fill(sp, 0); });
       let t = 0;
       for (let j = i; j < this.spans.length; j++) {
-        const sp = this.spans[j], d = this.dur(sp, rate);
+        const sp = this.spans[j], d = dur(sp);
         this.timers.push(setTimeout(() => this.word(j, d), t));
         t += d;
       }
@@ -69,14 +72,14 @@ const kara = {
       this.timers.push(setTimeout(() => {
         if (!mine()) return;
         this.spans.forEach((sp, j) => { if (j < i) this.fill(sp, 0); });
-        this.word(i, this.dur(this.spans[i], rate));
+        this.word(i, dur(this.spans[i]));
       }, off()));
     });
     u.addEventListener('end', () => {
       if (!mine()) return;
       const real = performance.now() - this.t0 - off();
       this.lastBmode = this.bmode;
-      if (store.settings.karaAuto !== false && !this.bmode && this.t0 && this.est > 0 && real > 200) {
+      if (!u.clip && store.settings.karaAuto !== false && !this.bmode && this.t0 && this.est > 0 && real > 200) {
         this.scale = Math.min(3, Math.max(0.35, this.scale * (0.7 + 0.3 * real / this.est)));
       }
       this.clearTimers(); this.spans.forEach(sp => { this.fill(sp, 120); sp.classList.remove('cur'); });
@@ -117,7 +120,95 @@ if (synth) {
   synth.addEventListener?.('voiceschanged', refresh);
 }
 
-export { kara };
+/* ---------- voix tunisiennes enregistrées (Lahajati : Farah pour Sarah, Badr pour Youssef) ----------
+   audio/tn/index.json : byText (texte → extrait), lines (réplique u1d0… → tunisien en lettres arabes),
+   lat (tnLat de la réplique enregistrée, pour ne jamais coller un extrait sur une réplique modifiée), v (version). */
+const clips = { byText: {}, lines: {}, lat: {}, v: '' };
+let lineMap = null, lineSrc = null;
+const clipsReady = fetch('audio/tn/index.json').then(r => (r.ok ? r.json() : null)).then(ix => {
+  if (ix) Object.assign(clips, { byText: ix.byText || {}, lines: ix.lines || {}, lat: ix.lat || {}, v: ix.v || '' });
+  lineMap = null;
+}).catch(e => console.warn('voix tunisiennes indisponibles', e));
+
+const clipFor = text => { const t = String(text || ''); return clips.byText[t] || clips.byText[t.trim()] || null; };
+
+/** Le tunisien (lettres arabes) d'une réplique du cours, s'il a été enregistré ; sinon ''. Ne modifie pas le contenu. */
+export function lineTn(line) {
+  const c = store.content;
+  if (!lineMap || lineSrc !== c) {
+    lineSrc = c; lineMap = new WeakMap();
+    (c?.units || []).forEach(u => (u.dialogue || []).forEach((l, i) => {
+      const k = `${u.id}d${i}`, t = clips.lines[k];
+      if (t && clips.lat[k] === (l.tnLat || '')) lineMap.set(l, t);
+    }));
+  }
+  return (line && lineMap.get(line)) || '';
+}
+
+const blobs = new Map();
+function clipUrl(id) {
+  if (!blobs.has(id)) {
+    // Blob : lecture fiable hors ligne, même quand le service worker sert le fichier depuis son cache.
+    blobs.set(id, fetch(`audio/tn/${id}.mp3?v=${clips.v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => URL.createObjectURL(b)).catch(e => { blobs.delete(id); throw e; }));
+  }
+  return blobs.get(id);
+}
+
+/** Prévient les personnages (persos.js) qu'un texte commence ou finit d'être lu. */
+const voix = (text, on) => document.dispatchEvent(new CustomEvent('voix', { detail: { text, on } }));
+
+let player = null, seq = 0, speaking = null;
+function stopAll() {
+  seq++;
+  synth?.cancel();
+  if (player) { player._stopped = true; player.pause(); player = null; }
+  kara.reset();
+  if (speaking !== null) { voix(speaking, false); speaking = null; }
+}
+
+/** Joue l'extrait enregistré. Résout false si rien n'a pu être joué (on lira alors avec la voix de l'appareil). */
+async function playClip(id, text, { slow = false, el, noKara = false, onStart, onEnd } = {}) {
+  const my = seq;
+  let url;
+  try { url = await clipUrl(id); } catch { return false; }
+  if (my !== seq) return true;          // une autre lecture a commencé entre-temps
+  const a = new Audio(url);
+  a.preservesPitch = true;
+  a.playbackRate = slow ? 0.75 : 1;
+  player = a;
+  const u = new EventTarget();
+  u.rate = a.playbackRate; u.clip = true;
+  const target = !noKara && store.settings.karaoke !== false ? (el || findTarget(text)) : null;
+  return new Promise(res => {
+    let started = false, done = false;
+    const finish = () => {
+      if (done) return;
+      done = true; clearTimeout(guard);
+      if (started) { if (kara.u === u) u.dispatchEvent(new Event('end')); onEnd?.(performance.now()); }
+      if (speaking === text && player === a) { voix(text, false); speaking = null; }
+      if (player === a) player = null;
+      res(started);
+    };
+    const guard = setTimeout(finish, 20000);
+    a.addEventListener('loadedmetadata', () => {
+      u.durMs = (a.duration * 1000) / a.playbackRate;
+      if (target && !a._stopped) kara.attach(u, target, text);
+    }, { once: true });
+    a.addEventListener('playing', () => {
+      if (started || a._stopped) return;
+      started = true;
+      u.dispatchEvent(new Event('start')); onStart?.(performance.now());
+      speaking = text; voix(text, true);
+    });
+    a.addEventListener('ended', finish);
+    a.addEventListener('error', finish);
+    a.addEventListener('pause', () => { if (a._stopped) finish(); });
+    a.play().catch(finish);
+  });
+}
+
+export { kara, clipsReady };
 export const tts = {
   get supported() { return !!synth; },
   arabicVoices() {
@@ -131,8 +222,22 @@ export const tts = {
       || list.find(v => /ar[-_](SA|EG|AE)/i.test(v.lang))
       || list[0] || null;
   },
-  /** Lit un texte arabe. slow = mode tortue. el = élément à surligner (karaoké), trouvé tout seul sinon. */
-  speak(text, { slow = false, rate, el, noKara = false, onStart, onEnd } = {}) {
+  /** Un extrait enregistré existe pour ce texte (voix tunisienne). */
+  hasClip(text) { return !!clipFor(text); },
+  /** Un texte tunisien enregistré, pour le bouton d'essai des réglages. */
+  sampleTn() { return clips.lines.u1d2 || Object.keys(clips.byText)[0] || ''; },
+  /** Lit un texte arabe : l'enregistrement s'il existe, sinon la voix de l'appareil.
+   *  slow = mode tortue. el = élément à surligner (karaoké), trouvé tout seul sinon. */
+  speak(text, opts = {}) {
+    if (!text) return Promise.resolve();
+    stopAll();
+    const id = clipFor(text);
+    if (!id) return this.speakDevice(text, opts);
+    const my = seq;
+    return playClip(id, text, opts).then(played => (played || my !== seq ? undefined : this.speakDevice(text, opts)));
+  },
+  /** Voix de l'appareil (Web Speech API). */
+  speakDevice(text, { slow = false, rate, el, noKara = false, onStart, onEnd } = {}) {
     if (!synth || !text) return Promise.resolve();
     return new Promise(res => {
       try {
@@ -147,14 +252,16 @@ export const tts = {
         if (onEnd) u.addEventListener('end', () => onEnd(performance.now()));
         if (target) kara.attach(u, target, text);
         let done = false;
-        const finish = () => { if (done) return; done = true; res(); };
+        const my = seq;   // une lecture plus récente remet seq à jour : on ne touche plus à son état
+        const finish = () => { if (done) return; done = true; if (my === seq && speaking === text) { voix(text, false); speaking = null; } res(); };
+        u.addEventListener('start', () => { if (my === seq) { speaking = text; voix(text, true); } });
         u.addEventListener('end', finish); u.addEventListener('error', () => { if (kara.u === u) kara.reset(); finish(); });
         synth.speak(u);
         setTimeout(finish, 15000);
       } catch (e) { console.warn(e); res(); }
     });
   },
-  stop() { synth?.cancel(); kara.reset(); },
+  stop() { stopAll(); },
 };
 
 /* ---------- reconnaissance vocale (Chrome Android) ---------- */

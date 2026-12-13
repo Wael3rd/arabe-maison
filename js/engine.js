@@ -1,7 +1,7 @@
 // Parcours (nœuds), génération des séances et exercices façon « petites bouchées ».
-import { esc, h, shuffle, pick, sample, arLetters, tokensAr, tokensFr, normAr, normFr, similarity, mascot, sfx, ask, arWrap, speechMatch, micLog } from './util.js';
+import { esc, h, shuffle, pick, sample, arLetters, tokensAr, tokensFr, normAr, normFr, similarity, mascot, whoOfLine, sfx, ask, arWrap, speechMatch, micLog } from './util.js';
 import { store } from './store.js';
-import { tts, stt } from './tts.js';
+import { tts, stt, lineTn } from './tts.js';
 
 /* =========================================================
    1. LE PARCOURS
@@ -243,7 +243,7 @@ const R = {
   pickFr(ex, ready) {
     const w = ex.w;
     const el = h(`<div><h1>Que veut dire ce mot ?</h1>
-      <div class="prompt">${mascot('wow')}<div class="bubble">${spk(w.ar)}${arSpan(w.ar)}</div></div>
+      <div class="prompt">${mascot('wow', 'mascot-s', { says: w.ar })}<div class="bubble">${spk(w.ar)}${arSpan(w.ar)}</div></div>
       <div class="choices">${ex.opts.map((o, i) => `<button class="choice" data-i="${i}"><span class="k">${i + 1}</span>${esc(o.fr)}</button>`).join('')}</div></div>`);
     bindSpeak(el); setTimeout(() => tts.speak(w.ar), 250);
     return choiceLogic(el, ex, ready, o => o === w);
@@ -261,7 +261,7 @@ const R = {
   read(ex, ready) {
     const w = ex.w;
     const el = h(`<div><h1>Comment ça se lit ?</h1>
-      <div class="prompt">${mascot('wow')}<div class="bubble">${arSpan(w.ar)}</div></div>
+      <div class="prompt">${mascot('wow', 'mascot-s', { says: w.ar })}<div class="bubble">${arSpan(w.ar)}</div></div>
       <div class="choices grid">${ex.opts.map((o, i) => `<button class="choice" data-i="${i}" style="justify-content:center">${esc(o.lat)}</button>`).join('')}</div></div>`);
     return choiceLogic(el, ex, ready, o => o === w, null, () => tts.speak(w.ar));
   },
@@ -269,7 +269,7 @@ const R = {
   tn2std(ex, ready) {
     const w = ex.w;
     const el = h(`<div><h1>Papa dit en tunisien… et en arabe standard ?</h1>
-      <div class="prompt">${mascot('happy')}<div class="bubble">🇹🇳 <b>${esc(w.tnLat)}</b>${w.tn ? ' ' + arSpan(w.tn) : ''}</div></div>
+      <div class="prompt">${mascot('reflechit', 'mascot-s', { says: w.tn })}<div class="bubble">🇹🇳 <b>${esc(w.tnLat)}</b>${w.tn ? ' ' + arSpan(w.tn) : ''}</div></div>
       <div class="choices grid">${ex.opts.map((o, i) => `<button class="choice" data-i="${i}">${arSpan(o.ar)}</button>`).join('')}</div></div>`);
     if (store.settings.speakTn && w.tn) setTimeout(() => tts.speak(w.tn), 250);
     return choiceLogic(el, ex, ready, o => o === w, (o, b) => tts.speak(o.ar, { el: b.querySelector('.ar') }));
@@ -278,7 +278,7 @@ const R = {
   std2tn(ex, ready) {
     const w = ex.w;
     const el = h(`<div><h1>Comment on le dit à la maison, en tunisien ?</h1>
-      <div class="prompt">${mascot('wow')}<div class="bubble">${spk(w.ar)}${arSpan(w.ar)}<small class="muted">(${esc(w.fr)})</small></div></div>
+      <div class="prompt">${mascot('wow', 'mascot-s', { says: w.ar })}<div class="bubble">${spk(w.ar)}${arSpan(w.ar)}<small class="muted">(${esc(w.fr)})</small></div></div>
       <div class="choices grid">${ex.opts.map((o, i) => `<button class="choice" data-i="${i}" style="justify-content:center">🇹🇳 ${esc(o.tnLat)}</button>`).join('')}</div></div>`);
     bindSpeak(el);
     return choiceLogic(el, ex, ready, o => o === w, null, null, 'tn');
@@ -330,7 +330,7 @@ const R = {
   speak(ex, ready, api) {
     const w = ex.w;
     const el = h(`<div><h1>Lis à voix haute</h1>
-      <div class="prompt">${mascot('happy')}<div class="bubble">${spk(w.ar)}${arSpan(w.ar)}</div></div>
+      <div class="prompt">${mascot('reflechit', 'mascot-s', { says: w.ar })}<div class="bubble">${spk(w.ar)}${arSpan(w.ar)}</div></div>
       <button class="mic" aria-label="Parler">🎤</button><p class="muted" style="text-align:center">Appuie sur le micro, puis lis la phrase.</p>
       <div style="text-align:center;margin-top:10px"><button class="link" data-skip>Je ne peux pas parler maintenant</button></div></div>`);
     bindSpeak(el);
@@ -365,13 +365,13 @@ const R = {
     const line = ex.line;
     const head = mode === 'listen'
       ? `<h1>Écris ce que tu entends</h1><div class="bigspeak">${spk(line.ar)}${spk(line.ar, 'slow')}</div>`
-      : `<h1>Traduis cette phrase</h1><div class="prompt">${mascot('happy')}<div class="bubble">${esc(line.fr)}</div></div>`;
+      : `<h1>Traduis cette phrase</h1><div class="prompt">${mascot('reflechit', 'mascot-s', { who: whoOfLine(line) })}<div class="bubble">${esc(line.fr)}</div></div>`;
     return tiles(h(`<div>${head}</div>`), ex, ready, true, mode === 'listen' ? () => tts.speak(line.ar) : null);
   },
   listenBuild(ex, ready, api) { return R.buildAr(ex, ready, api, 'listen'); },
   buildFr(ex, ready) {
     const line = ex.line;
-    const el = h(`<div><h1>Traduis cette phrase</h1><div class="prompt">${mascot('wow')}<div class="bubble">${spk(line.ar)}${arSpan(line.ar)}</div></div></div>`);
+    const el = h(`<div><h1>Traduis cette phrase</h1><div class="prompt">${mascot('wow', 'mascot-s', { who: whoOfLine(line), says: line.ar })}<div class="bubble">${spk(line.ar)}${arSpan(line.ar)}</div></div></div>`);
     setTimeout(() => tts.speak(line.ar), 250);
     return tiles(el, ex, ready, false);
   },
@@ -388,9 +388,11 @@ const R = {
   },
 
   tnLine(ex, ready) {
+    const tn = lineTn(ex.line), say = store.settings.speakTn && tn;
     const el = h(`<div><h1>Papa te dit ça en tunisien. Ça veut dire ?</h1>
-      <div class="prompt">${mascot('happy')}<div class="bubble">🇹🇳 <b>${esc(ex.line.tnLat)}</b></div></div>
+      <div class="prompt">${mascot('reflechit', 'mascot-s', { who: whoOfLine(ex.line), says: tn })}<div class="bubble">${say ? spk(tn) : ''}🇹🇳 <b>${esc(ex.line.tnLat)}</b>${tn ? ' ' + arSpan(tn) : ''}</div></div>
       <div class="choices">${ex.opts.map((o, i) => `<button class="choice" data-i="${i}"><span class="k">${i + 1}</span>${esc(o.fr)}</button>`).join('')}</div></div>`);
+    if (say) setTimeout(() => tts.speak(tn), 250);
     return choiceLogic(el, ex, ready, o => o === ex.line, null, null, 'fr');
   },
 };

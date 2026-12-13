@@ -322,7 +322,7 @@ function settings(main) {
     ${sw('sounds', 'Sons')}
     ${sw('mic', 'Exercices de prononciation (micro)', 'Reconnaissance vocale de Chrome, ne fait jamais perdre de cœur.')}
     <button class="btn small ghost" data-miclog style="margin:-4px 0 10px">🎤 Ce que le micro a entendu</button>
-    ${sw('speakTn', 'Lire aussi le tunisien à voix haute', 'Avec la voix arabe standard : prononciation approximative.')}
+    ${sw('speakTn', 'Lire aussi le tunisien à voix haute', 'Voix tunisiennes enregistrées (Farah et Badr) ; voix standard approximative s’il en manque une.')}
     ${sw('showLat', 'Afficher la lecture en lettres latines')}
     ${sw('karaoke', 'Mode karaoké', 'Les mots s’allument au fur et à mesure de la lecture.')}
     ${sw('unlockAll', 'Débloquer tout le parcours', 'Pour sauter des étapes ou suivre le rythme des séances papa.')}
@@ -334,7 +334,7 @@ function settings(main) {
   main.querySelector('[data-voice]')?.addEventListener('change', e => { s.voiceURI = e.target.value; store.saveSettings(); tts.speak('مَرْحَباً'); });
   main.querySelector('[data-sync]').onclick = () => openSync();
   main.querySelector('[data-test]').onclick = () => tts.speak('السَّلامُ عَلَيْكُم، كَيْفَ حالُكَ ؟');
-  main.querySelector('[data-testtn]').onclick = () => tts.speak('عسلامة، شنيّة أحوالك ؟');
+  main.querySelector('[data-testtn]').onclick = () => tts.speak(tts.sampleTn() || 'عسلامة، شنيّة أحوالك ؟');
   main.querySelector('[data-goal]').onchange = e => { s.dailyGoal = +e.target.value; store.saveSettings(); };
   main.querySelector('[data-pin]').onclick = async () => { const old = store.pinHash; store.pinHash = null; if (!(await requirePin())) { store.pinHash = old; toast('Code inchangé'); } else toast('Nouveau code enregistré'); };
   main.querySelector('[data-miclog]').onclick = () => {
