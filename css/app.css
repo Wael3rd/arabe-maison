@@ -137,6 +137,8 @@ button.seance{width:100%;text-align:left;font:inherit;color:inherit;cursor:point
 .ex h1{font-size:25px;margin:8px 0 18px}
 .prompt{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .mascot-s{width:92px;flex:none}
+.char{display:inline-block;aspect-ratio:1/1;vertical-align:middle;overflow:visible}
+.char>svg{display:block}
 .bubble{position:relative;border:2px solid var(--line);border-radius:16px;padding:12px 16px;font-size:20px;font-weight:700;min-height:56px;display:flex;align-items:center;gap:10px}
 .bubble::before{content:"";position:absolute;left:-10px;top:50%;margin-top:-9px;width:16px;height:16px;background:#fff;
   border-left:2px solid var(--line);border-bottom:2px solid var(--line);transform:rotate(45deg)}

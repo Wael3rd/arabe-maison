@@ -1,7 +1,8 @@
 // Écrans de l'application enfant : profils, parcours, entraînement, ligue, profil.
 import { $, esc, h, md, modal, toast, mascot, confetti, sfx, todayKey, weekKey, arWrap, cahierHtml } from './util.js';
 import { store } from './store.js';
-import { tts } from './tts.js';
+import { tts, lineTn } from './tts.js';
+import './persos.js';
 import { nodeState, buildSession, runSession, nodeXp, unitNodes, DAYS } from './engine.js';
 import { openParent, requirePin } from './parent.js';
 import { cloud, initCloud, syncNow, signIn } from './cloud.js';
@@ -75,7 +76,7 @@ function whereIs(p) {
 function profilesScreen() {
   const ps = store.profiles;
   app().innerHTML = '';
-  const el = h(`<div class="profiles">${mascot('happy', 'mascot-l')}
+  const el = h(`<div class="profiles">${mascot('salut', 'mascot-l')}
     <h1>${ps.length ? 'Qui joue ?' : 'Bienvenue !'}</h1>
     ${ps.length ? '' : '<p class="muted" style="max-width:420px">Crée un profil pour chaque enfant : chacun aura sa progression, ses XP et sa série.</p>'}
     <div class="plist">${ps.map(p => `<button class="pcard" data-id="${p.id}"><span class="avatar" style="background:${p.color}">${p.avatar}</span>${esc(p.name)}<small>🔥 ${store.streak(p)} · ⚡ ${p.xp} XP</small><small class="where">${esc(whereIs(p))}</small></button>`).join('')}
@@ -265,7 +266,7 @@ function endScreen({ xp, r, fail, heart, goalHit }) {
     ? h(`<div class="endscreen">${mascot('sad', 'mascot-l')}<h1 style="color:var(--red)">Plus de cœurs…</h1>
         <p class="muted">Ce n'est pas grave, on apprend en se trompant ! Entraîne-toi pour regagner un cœur.</p>
         <button class="btn block" style="max-width:360px">Continuer</button></div>`)
-    : h(`<div class="endscreen">${mascot('happy', 'mascot-l')}<h1>${r.mistakes === 0 ? 'Leçon parfaite !' : 'Leçon terminée !'}</h1>
+    : h(`<div class="endscreen">${mascot(r.mistakes === 0 ? 'fete' : 'happy', 'mascot-l')}<h1>${r.mistakes === 0 ? 'Leçon parfaite !' : 'Leçon terminée !'}</h1>
         <div class="stats">
           <div class="st" style="--c:var(--gold-d)"><div>XP gagnés</div><div>⚡ ${xp}</div></div>
           <div class="st" style="--c:var(--green)"><div>Précision</div><div>🎯 ${Math.max(0, Math.round(100 * r.total / (r.total + r.mistakes)))}%</div></div>
@@ -287,7 +288,7 @@ export function openGuide(u) {
     <p>${esc(u.goal)}</p>
     ${u.notes ? `<div class="tip md">💡 ${md(u.notes)}</div>` : ''}
     ${u.vocab?.length ? `<h3 class="section-t">Vocabulaire</h3><div class="vocab-list">${u.vocab.map(vrow).join('')}</div>` : ''}
-    ${u.dialogue?.length ? `<h3 class="section-t">Dialogue</h3><div class="vocab-list">${u.dialogue.map(l => `<div class="vrow"><b>${esc(l.who)}</b><div class="fr">${esc(l.fr)}<small>🇹🇳 ${esc(l.tnLat)}</small></div><span class="ar" style="font-size:22px;max-width:55%">${esc(l.ar)}</span><button class="speak" data-say="${esc(l.ar)}">🔊</button></div>`).join('')}</div>` : ''}
+    ${u.dialogue?.length ? `<h3 class="section-t">Dialogue</h3><div class="vocab-list">${u.dialogue.map(l => `<div class="vrow"><b>${esc(l.who)}</b><div class="fr">${esc(l.fr)}<small>🇹🇳 ${esc(l.tnLat)}</small></div><span class="ar" style="font-size:22px;max-width:55%">${esc(l.ar)}</span><button class="speak" data-say="${esc(l.ar)}">🔊</button>${lineTn(l) && store.settings.speakTn ? `<button class="speak" data-say="${esc(lineTn(l))}" aria-label="Écouter en tunisien">🇹🇳</button>` : ''}</div>`).join('')}</div>` : ''}
     ${u.dialogueNote ? `<div class="md muted">${md(u.dialogueNote)}</div>` : ''}
     ${['jeudi', 'samedi'].map(d => u.cahier?.[d]?.length ? `<h3 class="section-t">${CAHIER_T[d][0]} Cahier : ${CAHIER_T[d][1].toLowerCase()}</h3><p class="muted">${CAHIER_T[d][2]}</p>${cahierHtml(u, d)}` : '').join('')}
     <div class="row"><button class="btn ghost" data-x>Fermer</button></div>`);

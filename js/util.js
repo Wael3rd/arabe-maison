@@ -171,8 +171,21 @@ export function confetti() {
   })();
 }
 
-/* ---------- Fennec, la mascotte (dessin original) ---------- */
-export function mascot(mood = 'happy', cls = 'mascot-s') {
+/* ---------- Sarah la fennec et Youssef le hérisson (animés par persos.js) ---------- */
+const MOODS = { happy: 'content', wow: 'etonne', sad: 'triste' };
+const STATES = ['repos', 'parle', 'content', 'fete', 'etonne', 'triste', 'reflechit', 'salut', 'niveau'];
+/** Personnage animé. mood : happy, wow, sad ou un état (fete, salut, reflechit…).
+ *  who : sarah ou youssef. says : texte qui le fait parler pendant sa lecture. */
+export function mascot(mood = 'happy', cls = 'mascot-s', { who = 'sarah', says = '' } = {}) {
+  const state = MOODS[mood] || (STATES.includes(mood) ? mood : 'content');
+  return `<span class="char ${cls}" data-who="${who === 'youssef' ? 'youssef' : 'sarah'}" data-state="${state}"${says ? ` data-says="${esc(says)}"` : ''} aria-hidden="true"></span>`;
+}
+/** Qui dit la réplique : ب = Youssef, sinon Sarah. */
+export const whoOfLine = line => (line?.who === 'ب' ? 'youssef' : 'sarah');
+
+/** Ancien dessin de la fennec : seulement si l'animation ne peut pas se charger. */
+export function fennecSvg(state = 'content') {
+  const mood = state === 'triste' ? 'sad' : state === 'etonne' ? 'wow' : 'happy';
   const mouth = {
     happy: '<path d="M88 132 Q100 146 112 132" stroke="#5B3A1E" stroke-width="5" fill="none" stroke-linecap="round"/>',
     wow: '<ellipse cx="100" cy="137" rx="9" ry="11" fill="#5B3A1E"/><ellipse cx="100" cy="141" rx="5" ry="5" fill="#FF7A8A"/>',
@@ -181,7 +194,7 @@ export function mascot(mood = 'happy', cls = 'mascot-s') {
   const eyes = mood === 'happy'
     ? '<path d="M70 106 Q78 96 86 106" stroke="#2F2A26" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M114 106 Q122 96 130 106" stroke="#2F2A26" stroke-width="6" fill="none" stroke-linecap="round"/>'
     : '<circle cx="78" cy="104" r="10" fill="#2F2A26"/><circle cx="122" cy="104" r="10" fill="#2F2A26"/><circle cx="81" cy="100" r="3.5" fill="#fff"/><circle cx="125" cy="100" r="3.5" fill="#fff"/>';
-  return `<svg class="${cls}" viewBox="0 0 200 200" aria-hidden="true">
+  return `<svg viewBox="0 0 200 200" style="width:100%;height:100%" aria-hidden="true">
     <path d="M52 92 L22 12 Q20 4 28 8 L92 62 Z" fill="#E9A15B"/><path d="M58 82 L36 26 L84 66 Z" fill="#FFD9B8"/>
     <path d="M148 92 L178 12 Q180 4 172 8 L108 62 Z" fill="#E9A15B"/><path d="M142 82 L164 26 L116 66 Z" fill="#FFD9B8"/>
     <ellipse cx="100" cy="176" rx="46" ry="18" fill="#E9A15B"/>
