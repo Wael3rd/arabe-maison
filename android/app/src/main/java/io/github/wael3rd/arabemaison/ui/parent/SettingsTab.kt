@@ -97,7 +97,7 @@ fun SettingsTab() {
         Switch("Sons", "", s.sounds, "sounds") { v -> set { it.copy(sounds = v) } }
         Switch("Vibrations", "", s.haptics, "haptics") { v -> set { it.copy(haptics = v) } }
         Switch("Exercices de prononciation (micro)", "Ne fait jamais perdre de cœur.", s.mic, "mic") { v -> set { it.copy(mic = v) } }
-        Switch("Lire aussi le tunisien à voix haute", "Avec la voix arabe standard : prononciation approximative.", s.speakTn, "speakTn") { v -> set { it.copy(speakTn = v) } }
+        Switch("Lire aussi le tunisien à voix haute", "Voix tunisiennes enregistrées (Farah et Badr) ; voix standard approximative s'il en manque une.", s.speakTn, "speakTn") { v -> set { it.copy(speakTn = v) } }
         Switch("Afficher la lecture en lettres latines", "", s.showLat, "showLat") { v -> set { it.copy(showLat = v) } }
         Switch("Mode karaoké", "Les mots s'allument au fur et à mesure de la lecture.", s.karaoke, "karaoke") { v -> set { it.copy(karaoke = v) } }
         Switch("Débloquer tout le parcours", "Pour sauter des étapes ou suivre le rythme des séances papa.", s.unlockAll, "unlockAll") { v -> set { it.copy(unlockAll = v) } }

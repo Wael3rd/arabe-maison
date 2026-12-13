@@ -2,6 +2,8 @@ package io.github.wael3rd.arabemaison.content
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.wael3rd.arabemaison.audio.TnClips
+import io.github.wael3rd.arabemaison.audio.withTnLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +44,8 @@ class ContentRepositoryImpl internal constructor(
     private val readAsset: () -> String,
     private val cacheFile: File,
     private val fetch: () -> String?,
+    /** Tunisien en lettres arabes des répliques enregistrées (identifiant <unité>d<n> → texte). */
+    private val tnLines: () -> Map<String, String> = { emptyMap() },
 ) : ContentRepository {
 
     @Inject
@@ -49,6 +53,7 @@ class ContentRepositoryImpl internal constructor(
         readAsset = { ctx.assets.open("content.json").bufferedReader().use { it.readText() } },
         cacheFile = File(ctx.filesDir, "content-cache.json"),
         fetch = ::httpGet,
+        tnLines = { TnClips.load(ctx).lines },
     )
 
     private val flow = MutableStateFlow<Content?>(null)
@@ -59,7 +64,7 @@ class ContentRepositoryImpl internal constructor(
         flow.value = withContext(Dispatchers.IO) {
             val embedded = ContentPolicy.parse(readAsset()) ?: error("content.json embarqué illisible")
             val cached = runCatching { cacheFile.takeIf { it.isFile }?.readText() }.getOrNull()?.let(ContentPolicy::parse)
-            if (cached != null && ContentPolicy.accepts(embedded, cached)) cached else embedded
+            (if (cached != null && ContentPolicy.accepts(embedded, cached)) cached else embedded).withTnLines(tnLines())
         }
     }
 
@@ -70,8 +75,9 @@ class ContentRepositoryImpl internal constructor(
         val candidate = ContentPolicy.parse(text) ?: return@withContext false
         if (!ContentPolicy.accepts(current, candidate)) return@withContext false
         if (!writeCacheAtomically(text)) return@withContext false
-        val changed = candidate != current
-        flow.value = candidate
+        val filled = candidate.withTnLines(tnLines())
+        val changed = filled != current
+        flow.value = filled
         changed
     }
 
