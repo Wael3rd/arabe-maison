@@ -53,6 +53,10 @@ import io.github.wael3rd.arabemaison.domain.engine.Exercise
 import io.github.wael3rd.arabemaison.domain.text.ArabicText
 import io.github.wael3rd.arabemaison.domain.text.SpeechMatch
 import io.github.wael3rd.arabemaison.ui.common.ArText
+import io.github.wael3rd.arabemaison.ui.common.Dual
+import io.github.wael3rd.arabemaison.ui.common.DualSwitch
+import io.github.wael3rd.arabemaison.ui.common.rememberDual
+import androidx.compose.ui.platform.testTag
 import io.github.wael3rd.arabemaison.ui.theme.AppFonts
 import io.github.wael3rd.arabemaison.ui.theme.Palette
 import kotlinx.coroutines.CancellationException
@@ -133,33 +137,36 @@ private fun NumberedText(i: Int, text: String) {
 @Composable
 private fun IntroEx(ex: Exercise.Intro, ctx: ExerciseCtx) {
     val w = ex.w
+    // Bascule « Littéraire | Tunisien » dans la carte (js/engine.js intro) : écriture, lecture, couleur et voix.
+    val hasTn = w.tn.isNotEmpty()
+    val dual = rememberDual(Dual.mode(ctx.settings), ctx.onView)
+    val mode = if (hasTn) dual.mode else Dual.AR
+    val shown = if (mode == Dual.TN) w.tn else w.ar
+    val shownLat = if (mode == Dual.TN) w.tnLat else w.lat
     LaunchedEffectOnce { ctx.onAnswer(Answer.Seen) }
-    AutoRead(w.ar, ctx)
+    // Lecture automatique du texte affiché à l'arrivée seulement : basculer lit déjà l'autre langue.
+    val first = remember { shown }
+    LaunchedEffectOnce { delay(250); ctx.talker.say(first) }
+    val reduce = io.github.wael3rd.arabemaison.ui.theme.LocalReduceMotion.current
+    val dc by animateColorAsState(Dual.color(mode), androidx.compose.animation.core.tween(if (reduce) 0 else 250), label = "dc")
+    val dbg by animateColorAsState(if (hasTn) Dual.background(mode) else Color.White, androidx.compose.animation.core.tween(if (reduce) 0 else 250), label = "dbg")
     Column {
         ExTitle("Nouveau mot")
+        val shape = RoundedCornerShape(if (hasTn) 24.dp else 20.dp)
         Column(
-            Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp)).border(2.dp, Palette.line, RoundedCornerShape(20.dp)).padding(20.dp),
+            Modifier.fillMaxWidth().background(dbg, shape)
+                .border(if (hasTn) 3.dp else 2.dp, if (hasTn) dc else Palette.line, shape)
+                .padding(horizontal = 20.dp, vertical = if (hasTn) 14.dp else 20.dp).testTag("intro-card"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (hasTn) DualSwitch(mode, { m -> dual.select(m); ctx.talker.say(if (m == Dual.TN) w.tn else w.ar) }, Modifier.padding(bottom = 6.dp))
             if (w.emoji.isNotEmpty()) Text(w.emoji, fontSize = 56.sp)
-            KText(w.ar, ctx, size = 48.sp)
-            Lat(w.lat, ctx, 20)
-            Text(w.fr, color = Palette.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
-            SpeakButtons(w.ar, ctx, Modifier.padding(top = 16.dp))
-            if (w.tnLat.isNotEmpty() || w.tn.isNotEmpty()) {
-                Row(
-                    Modifier.padding(top = 16.dp).fillMaxWidth().background(Palette.blueLight, RoundedCornerShape(14.dp)).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text("🇹🇳", fontSize = 26.sp)
-                    Column(Modifier.weight(1f)) {
-                        Text("En tunisien", fontWeight = FontWeight.Bold, color = Palette.ink)
-                        if (w.tn.isNotEmpty()) KText(w.tn, ctx, size = 22.sp)
-                        if (w.tnLat.isNotEmpty()) Text(w.tnLat, color = Palette.ink2)
-                    }
-                    if (w.tn.isNotEmpty() && ctx.settings.speakTn) RoundSpeak(false, { ctx.talker.say(w.tn) })
-                }
+            KText(shown, ctx, Modifier.testTag("intro-ar"), size = 48.sp, color = dc)
+            if (ctx.settings.showLat && shownLat.isNotBlank()) {
+                Text(shownLat, color = dc, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AppFonts.latin, textAlign = TextAlign.Center)
             }
+            Text(w.fr, color = Palette.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
+            SpeakButtons(shown, ctx, Modifier.padding(top = 16.dp))
             if (w.note.isNotEmpty()) Text(w.note, color = Palette.ink2, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
         }
     }

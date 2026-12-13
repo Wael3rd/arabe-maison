@@ -113,7 +113,7 @@ private fun PlayingView(vm: LessonViewModel, ui: LessonUi, settings: Settings) {
         talker = talker, feedback = vm.feedback, settings = settings, speech = vm.speech,
         verdict = ui.banner?.ok, meaning = vm::meaningOf, onAnswer = vm::setAnswer,
         onMatchPair = vm::matchPair, onMatchDone = vm::matchFinished, onSkip = vm::skip,
-        onCantSpeak = vm::cantSpeak, onCantListen = vm::cantListen,
+        onCantSpeak = vm::cantSpeak, onCantListen = vm::cantListen, onView = vm::setView,
     )
 
     Box(Modifier.fillMaxSize()) {

@@ -102,6 +102,8 @@ class ExerciseCtx(
     val onSkip: () -> Unit,
     val onCantSpeak: () -> Unit,
     val onCantListen: () -> Unit,
+    /** Bascule « Littéraire | Tunisien » de la carte « Nouveau mot » (enregistre le choix). */
+    val onView: (String) -> Unit = {},
 ) {
     val locked: Boolean get() = verdict != null
 }
@@ -111,10 +113,17 @@ class ExerciseCtx(
 fun KText(
     text: String, ctx: ExerciseCtx, modifier: Modifier = Modifier, size: TextUnit = 28.sp,
     color: Color = Palette.ink, weight: FontWeight = FontWeight.Normal,
+) = KText(text, ctx.talker, modifier, size, color, weight)
+
+/** Même chose hors des exercices (listes, guide) : [talker] lit et surligne. */
+@Composable
+fun KText(
+    text: String, talker: Talker, modifier: Modifier = Modifier, size: TextUnit = 28.sp,
+    color: Color = Palette.ink, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Center,
 ) {
-    val r = ctx.talker.rangeFor(text)
+    val r = talker.rangeFor(text)
     if (r == null) {
-        ArText(text, modifier, size, color, weight)
+        ArText(text, modifier, size, color, weight, align)
     } else {
         val a = buildAnnotatedString {
             append(text)
@@ -126,7 +135,7 @@ fun KText(
             a, modifier = modifier,
             style = TextStyle(
                 color = color, fontFamily = AppFonts.arabic, fontSize = size, fontWeight = weight, lineHeight = size * 1.7f,
-                textDirection = TextDirection.Rtl, textAlign = TextAlign.Center,
+                textDirection = TextDirection.Rtl, textAlign = align,
             ),
         )
     }

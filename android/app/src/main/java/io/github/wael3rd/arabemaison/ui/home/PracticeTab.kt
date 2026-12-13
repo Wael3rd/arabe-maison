@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import io.github.wael3rd.arabemaison.ui.common.DualSwitch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +49,7 @@ fun mistakeWords(all: List<Word>, words: Map<String, io.github.wael3rd.arabemais
     all.filter { w -> words[w.id]?.let { it.n > 0 && it.s <= 1 } == true }.sortedBy { words[it.id]?.s ?: 0 }
 
 /** Entraîne-toi : entraînement personnalisé, mes mots, mes erreurs, guides des unités. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PracticeTab(onPractice: () -> Unit) {
     val app = LocalApp.current
@@ -58,6 +62,7 @@ fun PracticeTab(onPractice: () -> Unit) {
     val strong = pool.count { ProfileOps.word(me, it.id).s >= 3 }
     val errors = remember(c, me.words) { mistakeWords(c.allWords, me.words) }
     var guide by remember { mutableStateOf<CourseUnit?>(null) }
+    val (dual, talker) = rememberListDual()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
@@ -79,13 +84,22 @@ fun PracticeTab(onPractice: () -> Unit) {
             item { Muted("Les mots que tu as essayés et que tu connais encore peu. Réécoute-les, doucement aussi.", Modifier.padding(bottom = 6.dp), size = 14) }
             item {
                 Column(Modifier.fillMaxWidth().background(Palette.card, RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 4.dp).testTag("errors-list")) {
-                    errors.forEach { VocabRow(it, sub = dots(me.words[it.id]?.s ?: 0), slowButton = true) }
+                    errors.forEach { DualVocabRow(it, dual.mode, talker, extra = dots(me.words[it.id]?.s ?: 0), slowButton = true) }
                 }
             }
         }
-        item { SectionTitle("Mes mots ($strong/${pool.size} bien connus)") }
+        item {
+            // Titre et bascule « Littéraire | Tunisien » sur la même ligne (ils passent l'un sous l'autre si la place manque).
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                SectionTitle("Mes mots ($strong/${pool.size} bien connus)", Modifier.align(Alignment.CenterVertically))
+                DualSwitch(dual.mode, dual.select, Modifier.align(Alignment.CenterVertically).padding(bottom = 4.dp))
+            }
+        }
         items(sorted, key = { "w-" + it.id }) { w ->
-            Box(Modifier.fillMaxWidth().background(Palette.card).padding(horizontal = 8.dp)) { VocabRow(w, sub = dots(me.words[w.id]?.s ?: 0)) }
+            Box(Modifier.fillMaxWidth().background(Palette.card).padding(horizontal = 8.dp)) { DualVocabRow(w, dual.mode, talker, extra = dots(me.words[w.id]?.s ?: 0)) }
         }
         item { SectionTitle("Guides des unités") }
         items(c.units, key = { it.id }) { u ->

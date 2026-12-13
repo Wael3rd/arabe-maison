@@ -405,6 +405,9 @@ class LessonViewModel(
         }
     }
 
+    /** Bascule « Littéraire | Tunisien » : choix commun à toute l'appli, gardé dans les réglages de l'appareil. */
+    fun setView(mode: String) { viewModelScope.launch { repo.updateSettings { it.copy(view = mode) } } }
+
     /** Bulle « sens en français » d'un mot arabe (appui long). */
     fun meaningOf(ar: String): String? {
         val words: List<Word> = content?.allWords ?: return null

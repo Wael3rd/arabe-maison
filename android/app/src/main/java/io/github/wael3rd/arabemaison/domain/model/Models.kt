@@ -87,6 +87,8 @@ data class Settings(
     val reminderMinute: Int = 0,
     /** Les jours de séance (mardi, jeudi, samedi), le rappel annonce la séance du jour. */
     val seanceReminders: Boolean = true,
+    /** Bascule « Littéraire | Tunisien » (js/dual.js, réglage « view ») : "ar" ou "tn", commun à toute l'appli. */
+    val view: String = "ar",
     /** Record du défi éclair de l'alphabet, par profil (comme localStorage ar.abcBest.<id> de la PWA). */
     val abcBest: Map<String, Int> = emptyMap(),
 )
