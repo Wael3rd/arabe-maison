@@ -327,25 +327,55 @@ export const known = () => CORE.filter(L => strength(L) >= 3).length;
 export function abcTab(main, { start, flash }) {
   // 1. Le tableau : toucher une lettre la lit ; « Réciter » lit tout l'alphabet en allumant chaque lettre.
   main.append(h(`<div class="card abc-board">
-    <div class="abc-scene" aria-live="polite"></div>
+    <div class="abc-sticky"><div class="abc-scene" aria-live="polite">
+      <div class="abc-now ar"></div>
+      <div class="abc-info">
+        <div class="l1"><b class="lt"></b><span class="ar nm"></span></div>
+        <div class="l2"></div>
+        <div class="l3"><span class="em"></span><span class="ar wd"></span><span class="fr"></span></div>
+        <button type="button" class="link l4">Voir la fiche</button>
+      </div>
+    </div>
     <div class="abc-ctrl">
-      <button class="btn blue" data-recite>▶ Réciter l'alphabet</button>
+      <button class="btn blue" data-recite><span class="a">▶ Réciter l'alphabet</span><span class="b">⏸ Arrêter</span></button>
       <label class="abc-opt"><input type="checkbox" data-slow> 🐢 Lent</label>
       <label class="abc-opt"><input type="checkbox" data-echo> Répète après moi</label>
-    </div>
+    </div></div>
     <div class="abc-rows">${GROUPS.map((g, gi) => `<div class="abc-row" data-g="${gi}"><button class="abc-play" data-g="${gi}" aria-label="Réciter ce groupe">▶</button>${[...g].map(c => tile(byL[c])).join('')}</div>`).join('')}</div>
     <p class="muted abc-bonus-t">Trois signes à connaître aussi :</p>
     <div class="abc-grid bonus">${LETTERS.filter(L => L.extra).map(L => tile(L)).join('')}</div>
   </div>`));
   const board = main.querySelector('.abc-board'), scene = board.querySelector('.abc-scene');
+  // L'encadré garde sa structure et ses dimensions : seuls les textes changent (aucun saut visuel).
+  const slot = k => scene.querySelector(k);
+  let current = CORE[0];
+  const setName = txt => { const n = document.createElement('span'); n.className = 'ar nm'; n.textContent = txt; slot('.nm').replaceWith(n); };
   const show = L => {
-    scene.innerHTML = `<span class="ar abc-now">${esc(L.l)}</span>
-      <div class="abc-now-t"><div><span class="ar">${esc(L.name)}</span> · <b>${esc(L.nameLat)}</b></div>
-      <div class="muted">${esc(L.son)}</div><div class="abc-now-ex">${L.emoji} <span class="ar">${esc(L.word)}</span> ${esc(L.fr)}</div>
-      <button class="link" data-card="${esc(L.l)}">Voir la fiche</button></div>`;
-    scene.querySelector('[data-card]').onclick = () => { stopRecite(); openLetter(L); };
+    current = L;
+    scene.classList.remove('chunk');
+    slot('.abc-now').textContent = L.l;
+    setName(L.name); slot('.lt').textContent = L.nameLat;
+    slot('.l2').textContent = L.son;
+    slot('.em').textContent = L.emoji; slot('.wd').textContent = L.word; slot('.fr').textContent = L.fr;
+    slot('.l4').style.visibility = 'visible';
     board.querySelectorAll('.abc-tile').forEach(t => t.classList.toggle('now', t.dataset.l === L.l));
   };
+  const showChunk = gi => {
+    scene.classList.add('chunk');
+    slot('.abc-now').textContent = [...GROUPS[gi]].join(' ');
+    setName(''); slot('.lt').textContent = 'À toi !';
+    slot('.l2').textContent = 'Redis à voix haute : ' + [...GROUPS[gi]].map(c => byL[c].nameLat).join(', ');
+    slot('.em').textContent = '🗣️'; slot('.wd').textContent = ''; slot('.fr').textContent = '';
+    slot('.l4').style.visibility = 'hidden';
+    board.querySelectorAll('.abc-tile.now').forEach(t => t.classList.remove('now'));
+  };
+  slot('.l4').onclick = () => { stopRecite(); openLetter(current); };
+  // Fin ou arrêt de la récitation : l'encadré revient sur la dernière lettre dite.
+  afterRecite = () => { board.querySelectorAll('.abc-row.echo').forEach(r => r.classList.remove('echo')); if (scene.isConnected) show(current); };
+  // L'encadré reste visible sous la barre du haut pendant que les lignes défilent.
+  const top = document.querySelector('.topbar')?.offsetHeight || 64;
+  board.style.setProperty('--stick', top + 'px');
+  requestAnimationFrame(() => board.style.setProperty('--sticky-h', (board.querySelector('.abc-sticky').offsetHeight + 8) + 'px'));
   show(CORE[0]);
   board.querySelectorAll('.abc-tile').forEach(t => t.onclick = () => {
     stopRecite();
@@ -359,7 +389,7 @@ export function abcTab(main, { start, flash }) {
   const recite = async groups => {
     stopRecite();
     const tok = reciting = { stop: false, btn };
-    btn.textContent = '⏸ Arrêter';
+    btn.classList.add('on');
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     for (const gi of groups) {
       const row = board.querySelector(`.abc-row[data-g="${gi}"]`);
@@ -373,13 +403,12 @@ export function abcTab(main, { start, flash }) {
       }
       if (tok.stop || !btn.isConnected) break;
       if (opt('echo')) {
-        row.classList.add('echo'); board.querySelectorAll('.abc-tile.now').forEach(t => t.classList.remove('now'));
-        scene.innerHTML = `<span class="ar abc-now abc-chunk">${[...GROUPS[gi]].join(' ')}</span><div class="abc-now-t"><b>À toi !</b><div class="muted">Redis : ${[...GROUPS[gi]].map(c => byL[c].nameLat).join(', ')}</div></div>`;
+        row.classList.add('echo'); showChunk(gi);
         await sleep(GROUPS[gi].length * (opt('slow') ? 1100 : 800) + 700);
         row.classList.remove('echo');
       } else await sleep(450);
     }
-    if (reciting === tok) { reciting = null; btn.textContent = '▶ Réciter l\u2019alphabet'; }
+    if (reciting === tok) { reciting = null; btn.classList.remove('on'); afterRecite?.(); }
   };
   btn.onclick = () => (reciting ? stopRecite() : recite(GROUPS.map((_, i) => i)));
   board.querySelectorAll('.abc-play').forEach(b => b.onclick = () => recite([+b.dataset.g]));
@@ -403,10 +432,10 @@ export function abcTab(main, { start, flash }) {
   main.querySelector('[data-flash]')?.addEventListener('click', () => { stopRecite(); flash(); });
 }
 const tile = L => `<button class="abc-tile s${Math.min(5, strength(L))}${L.extra ? ' extra' : ''}" data-l="${esc(L.l)}" aria-label="${esc(L.nameLat)}"><span class="ar">${esc(L.l)}</span><small>${esc(L.nameLat)}</small></button>`;
-let reciting = null;
+let reciting = null, afterRecite = null;
 export function stopRecite() {
   if (!reciting) return;
-  reciting.stop = true; reciting.btn.textContent = '▶ Réciter l\u2019alphabet'; reciting = null; tts.stop();
+  reciting.stop = true; reciting.btn.classList.remove('on'); reciting = null; tts.stop(); afterRecite?.();
 }
 
 export function openLetter(L) {

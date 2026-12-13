@@ -388,9 +388,28 @@ button.day-chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .center{text-align:center}.row.center{justify-content:center}
 .tabbar .abc-ic{font-family:var(--ar);font-size:21px;line-height:1.25;font-weight:700}
 .abc-board{padding:14px}
-.abc-scene{display:flex;align-items:center;gap:16px;background:#EEF9F3;border:2px solid var(--green-l);border-radius:18px;padding:10px 14px;min-height:124px;margin-bottom:12px}
-.abc-now{font-size:84px;line-height:1.15;color:var(--green-d);min-width:96px;text-align:center}
-.abc-now-t{flex:1;font-size:17px}.abc-now-t .ar{font-size:22px}.abc-now-ex{margin-top:4px;font-weight:700}
+/* encadré du tableau : dimensions fixes, seuls les textes changent */
+.abc-sticky{position:sticky;top:var(--stick,64px);z-index:5;background:var(--card);margin:-14px -14px 10px;padding:14px 14px 2px;border-radius:18px 18px 0 0;box-shadow:0 12px 12px -14px rgba(0,0,0,.3)}
+.abc-scene{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center;
+  height:150px;padding:10px 14px;margin-bottom:12px;background:#EEF9F3;border:2px solid var(--green-l);border-radius:18px;overflow:hidden}
+.abc-now{width:120px;height:124px;display:grid;place-items:center;font-size:76px;line-height:1;color:var(--green-d);text-align:center;overflow:hidden}
+.abc-scene.chunk .abc-now{font-size:32px;line-height:1.5;color:var(--orange-d);letter-spacing:.12em;white-space:normal}
+.abc-info{display:grid;grid-template-rows:30px 42px 30px 28px;align-content:center;min-width:0;font-size:17px}
+.abc-info .l1,.abc-info .l3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:30px}
+.abc-info .l1 .ar{font-size:22px}.abc-info .l3{font-weight:700}.abc-info .l3 .ar{font-size:20px}
+.abc-info .l2{color:var(--ink-2);font-size:15px;line-height:21px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.abc-info .l4{justify-self:start;padding:0;min-height:0;line-height:28px}
+.abc-scene.chunk .abc-info .l1{color:var(--orange-d);font-size:20px}
+.abc-row{scroll-margin-top:calc(var(--stick,64px) + var(--sticky-h,240px))}
+[data-recite]{display:inline-grid;justify-items:center}
+[data-recite]>span{grid-area:1/1}
+[data-recite] .b,[data-recite].on .a{visibility:hidden}
+[data-recite].on .b{visibility:visible}
+.abc-info .l1{display:grid;grid-template-columns:8.5em minmax(0,1fr);align-items:baseline}
+.abc-info .l1 .lt{overflow:hidden;text-overflow:ellipsis}
+.abc-info .l1 .nm{text-align:start;overflow:hidden}
+.abc-info .l3{display:grid;grid-template-columns:2em 6.5em minmax(0,1fr);align-items:baseline}
+.abc-info .l3>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .abc-ctrl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
 .abc-opt{display:inline-flex;align-items:center;gap:6px;font-weight:800;min-height:44px;cursor:pointer}
 .abc-opt input{width:22px;height:22px;accent-color:var(--green-d)}
@@ -405,7 +424,7 @@ button.day-chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .abc-tile.now{background:var(--green);border-color:var(--green-d);color:#fff;transform:scale(1.08)}
 .abc-tile.now small{color:#fff}
 .abc-tile:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-@media (max-width:520px){.abc-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.abc-now{font-size:68px;min-width:76px}}
+@media (max-width:520px){.abc-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.abc-scene{grid-template-columns:96px minmax(0,1fr);gap:10px}.abc-now{width:96px;font-size:66px}.abc-scene.chunk .abc-now{font-size:28px}}
 .abc-hero{display:flex;gap:16px;align-items:center;margin-top:16px}
 .abc-meter{height:12px;border-radius:99px;background:#EEE7DC;overflow:hidden}
 .abc-meter i{display:block;height:100%;background:var(--green);border-radius:99px}
@@ -446,4 +465,3 @@ button.day-chip{font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .abc-play:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .abc-row.echo{background:#FFF1D6}
 .abc-row.echo .abc-tile{border-color:var(--orange);background:#FFF8EC}
-.abc-chunk{font-size:48px;letter-spacing:.15em;color:var(--orange-d)}
