@@ -4,6 +4,8 @@ import { store } from './store.js';
 import { tts, lineTn } from './tts.js';
 import './persos.js';
 import { switchHtml, wordRow, lineRow } from './dual.js';
+import { abcTab, buildEtape, flashRound, stopRecite, ETAPES } from './alphabet.js';
+const notAbc = id => !id.startsWith('ab:');   // progression de l'alphabet, comptée à part
 import { nodeState, buildSession, runSession, nodeXp, unitNodes, DAYS } from './engine.js';
 import { openParent, requirePin } from './parent.js';
 import { cloud, initCloud, syncNow, signIn } from './cloud.js';
@@ -110,6 +112,7 @@ function newProfile() {
 
 /* ---------------- structure principale ---------------- */
 export function render() {
+  stopRecite();
   const p = store.me;
   if (!p) return profilesScreen();
   const hearts = store.hearts(p);
@@ -122,8 +125,8 @@ export function render() {
   </header>`));
   const main = h('<main class="main"></main>');
   app().append(main);
-  ({ path: pathTab, practice: practiceTab, league: leagueTab, me: meTab })[tab](main);
-  const nav = h(`<nav class="tabbar">${[['path', '🗺️', 'Parcours'], ['practice', '🏋️', 'Entraîne-toi'], ['league', '🏅', 'Ligue'], ['me', '🙂', 'Profil']]
+  ({ path: pathTab, abc: main => abcTab(main, { start: startAbc, flash: () => flashRound(render) }), practice: practiceTab, league: leagueTab, me: meTab })[tab](main);
+  const nav = h(`<nav class="tabbar">${[['path', '🗺️', 'Parcours'], ['abc', '<b class="abc-ic">أ ب</b>', 'Alphabet'], ['practice', '🏋️', 'Entraîne-toi'], ['league', '🏅', 'Ligue'], ['me', '🙂', 'Profil']]
     .map(([k, e, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}"><span>${e}</span>${l}</button>`).join('')}</nav>`);
   app().append(nav);
   nav.querySelectorAll('button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
@@ -193,7 +196,7 @@ function pathTab(main) {
       }
       const x = Math.round(Math.sin(offset++ * 0.9) * 90);
       const wrap = h(`<div style="transform:translateX(${x}px)"><button class="node ${st === 'locked' ? 'locked' : ''} ${st === 'done' ? 'done' : ''} ${st === 'current' ? 'current' : ''} ${st === 'pending' ? 'pending' : ''}"
-        style="--c:${u.color}" aria-label="${esc(nd.label)}">${st === 'locked' ? '🔒' : nd.icon}${st === 'current' ? `<span class="start">${nd === list[0] && !Object.keys(p.done).length ? 'Commencer' : 'Ici'}</span>` : ''}${st === 'pending' ? '<span class="tag">En cours</span>' : ''}</button></div>`);
+        style="--c:${u.color}" aria-label="${esc(nd.label)}">${st === 'locked' ? '🔒' : nd.icon}${st === 'current' ? `<span class="start">${nd === list[0] && !Object.keys(p.done).filter(notAbc).length ? 'Commencer' : 'Ici'}</span>` : ''}${st === 'pending' ? '<span class="tag">En cours</span>' : ''}</button></div>`);
       wrap.firstElementChild.onclick = () => openNode(nd, st);
       path.append(wrap);
     });
@@ -259,6 +262,20 @@ function startPractice() {
     const before = store.todayXp();
     store.addXp(10); store.gainHeart();
     endScreen({ xp: 10, r, heart: true, goalHit: before < store.settings.dailyGoal && store.todayXp() >= store.settings.dailyGoal });
+  } });
+}
+
+/** Une étape de l'alphabet : même déroulé qu'une étape du parcours (cœurs, XP, écran de fin). */
+function startAbc(k) {
+  if (store.settings.hearts && store.hearts() <= 0) return noHearts();
+  const E = ETAPES[k], again = store.isDone(E.id);
+  runSession(buildEtape(k), { onEnd: r => {
+    if (!r) return render();
+    if (!r.success) return endScreen({ fail: true });
+    const before = store.todayXp();
+    const xp = (again ? 5 : E.final ? 20 : 10) + (r.mistakes === 0 ? 5 : 0);
+    store.addXp(xp); store.complete(E.id);
+    endScreen({ xp, r, goalHit: before < store.settings.dailyGoal && store.todayXp() >= store.settings.dailyGoal });
   } });
 }
 
@@ -370,8 +387,8 @@ function leagueTab(main) {
 /* ---------------- profil ---------------- */
 function meTab(main) {
   const p = store.me;
-  const known = Object.values(p.words).filter(w => w.s >= 3).length;
-  const lessons = Object.keys(p.done).length;
+  const known = Object.entries(p.words).filter(([id, w]) => notAbc(id) && w.s >= 3).length;
+  const lessons = Object.keys(p.done).filter(notAbc).length;
   const days = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
   const monday = new Date(weekKey() + 'T12:00:00');
   store.streak(p);

@@ -285,7 +285,7 @@ function kids(main) {
   store.profiles.forEach(p => {
     const c = h(`<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:12px;align-items:center">
       <span class="avatar" style="background:${p.color}">${p.avatar}</span><input class="input" value="${esc(p.name)}" data-name style="flex:1"></div>
-      <p class="muted">⚡ ${p.xp} XP · 🔥 ${store.streak(p)} jours · ${Object.keys(p.done).length} étapes · ${Object.values(p.words).filter(w => w.s >= 3).length} mots bien connus · ❤️ ${store.hearts(p) === Infinity ? '∞' : store.hearts(p)}</p>
+      <p class="muted">⚡ ${p.xp} XP · 🔥 ${store.streak(p)} jours · ${Object.keys(p.done).filter(id => !id.startsWith('ab:')).length} étapes · ${Object.entries(p.words).filter(([id, w]) => !id.startsWith('ab:') && w.s >= 3).length} mots bien connus · ${Object.entries(p.words).filter(([id, w]) => id.startsWith('ab:') && w.s >= 3).length} lettres · ❤️ ${store.hearts(p) === Infinity ? '∞' : store.hearts(p)}</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn small ghost" data-heal>❤️ Remplir les cœurs</button>
       <button class="btn small ghost" data-exp>⬇️ Sauvegarder la progression</button>
       <button class="btn small red" data-reset>Remettre à zéro</button><button class="btn small red" data-del>Supprimer</button></div></div>`);

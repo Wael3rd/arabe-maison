@@ -93,6 +93,9 @@ const kara = {
   },
   fill(sp, d) {
     sp.style.transitionDuration = Math.round(d) + 'ms';
+    // Mot tout juste découpé (extrait déjà en mémoire : la lecture démarre aussitôt) : sans ce calcul de style,
+    // le navigateur saute l'animation et le mot s'allume d'un coup.
+    if (d > 0) void getComputedStyle(sp).backgroundPosition;
     sp.classList.add('on');
     if (d > 0) sp.classList.add('cur');
     else sp.classList.remove('cur');

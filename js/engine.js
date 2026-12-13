@@ -218,6 +218,9 @@ function bindSpeak(el) {
 }
 
 /** Chaque rendu renvoie { el, check?() → {ok, sol}, auto?: true } et appelle ready(bool). */
+/** Ajoute des types d'exercices (l'alphabet, par exemple) au moteur des leçons. */
+export function addRenderers(o) { Object.assign(R, o); }
+
 const R = {
   intro(ex, ready) {
     const w = ex.w;
