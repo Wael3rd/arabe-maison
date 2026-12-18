@@ -426,13 +426,16 @@ export function flashRound(onEnd) {
     cur = weakest(letters, Math.min(6, letters.length))[Math.floor(Math.random() * Math.min(6, letters.length))];
     const opts = options(cur, letters);
     ch.innerHTML = opts.map((o, i) => `<button class="choice" data-i="${i}"><span class="abc-l ar">${esc(o.l)}</span></button>`).join('');
+    let answered = false;
     ch.querySelectorAll('.choice').forEach(b => b.onclick = () => {
-      if (over) return;
+      if (over || answered) return;
+      answered = true; // un seul choix par lettre : pas de points en double pendant la transition
       const ok = opts[+b.dataset.i] === cur;
       store.mark(cur.id, ok);
-      b.classList.add(ok ? 'ok' : 'bad'); (ok ? sfx.ok : sfx.bad)?.();
-      if (ok) sc.textContent = ++score;
-      setTimeout(round, ok ? 250 : 700);
+      b.classList.add(ok ? 'ok' : 'bad');
+      if (ok) { sfx.ok(); sc.textContent = ++score; }
+      else { sfx.bad(); ch.querySelector(`[data-i="${opts.indexOf(cur)}"]`)?.classList.add('ok'); } // montre la bonne lettre
+      setTimeout(() => { if (!over) round(); }, ok ? 250 : 900);
     });
     sayName(cur);
   };
