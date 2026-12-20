@@ -11,10 +11,27 @@ const NODE_ICON = { learn: '⭐', tn: '🇹🇳', dialogue: '💬', defi: '🎁'
 export const DAYS = { mardi: ['📖', 'Mardi', '20 min', 'lecture à voix haute'], jeudi: ['✍️', 'Jeudi', '20 min', 'écrit, avec le cahier'], samedi: ['🗣️', 'Samedi', '45 min', 'oral en tunisien'] };
 const NODE_LABEL = { learn: 'Nouveaux mots', tn: 'Parle tunisien', dialogue: 'Dialogue', defi: 'Défi de la semaine', review: "Révision de l'unité", checklist: 'Auto-évaluation' };
 
-export function unitNodes(unit) {
+// Unité de révision (champ « recap » : identifiants des unités reprises) : pas de mot nouveau,
+// on reprend leurs mots (les plus fragiles d'abord) et leurs dialogues. Les mots gardent leur identifiant :
+// la force de chaque mot (store.word) est donc la même que dans l'unité d'origine.
+export const recapUnits = (unit, content = store.content) => (unit.recap || []).map(id => content?.units?.find(u => u.id === id)).filter(Boolean);
+export const recapVocab = (unit, content) => recapUnits(unit, content).flatMap(u => u.vocab || []);
+export const recapLines = (unit, content) => recapUnits(unit, content).flatMap(u => u.dialogue || []);
+
+export function unitNodes(unit, content = store.content) {
   const nodes = [];
   const v = unit.vocab || [];
-  if (v.length) {
+  if (unit.recap?.length) {
+    const rv = recapVocab(unit, content), rl = recapLines(unit, content);
+    const half = Math.ceil(rv.length / 2), ru = recapUnits(unit, content), span = ru.length ? `${ru[0].num} à ${ru[ru.length - 1].num}` : '';
+    [rv.slice(0, half), rv.slice(half)].forEach((ws, i) => ws.length && nodes.push({ id: `${unit.id}-mots${i + 1}`, type: 'review', recapWords: ws, vocab: rv, lines: rl,
+      day: 'mardi', icon: '🔁', label: `Mes mots ${i + 1}/2`, desc: `${ws.length} mots déjà vus (${i ? 'seconde' : 'première'} moitié des unités ${span}). Ceux que tu connais le moins bien passent en premier.` }));
+    if (rl.length) nodes.push({ id: `${unit.id}-dialogues`, type: 'dialogue', recapPick: 6, lines: rl, day: 'jeudi', icon: '🎭', label: 'Rejoue les dialogues', desc: 'Des répliques tirées des dialogues des unités reprises, différentes à chaque fois.' });
+    if (rv.some(w => w.tnLat)) nodes.push({ id: `${unit.id}-tn`, type: 'tn', vocab: rv, lines: rl, day: 'samedi' });
+    nodes.push({ id: `${unit.id}-melange`, type: 'review', recapWords: rv, vocab: rv, lines: rl, day: 'samedi', icon: '🌀', label: 'Grand mélange', desc: 'Tous les mots des unités reprises, et deux répliques à reconstruire.' });
+    if (unit.checklist?.length) nodes.push({ id: `${unit.id}-checklist`, type: 'checklist', day: 'samedi' });
+    if (unit.defi) nodes.push({ id: `${unit.id}-defi`, type: 'defi', day: 'samedi' });
+  } else if (v.length) {
     const n = Math.max(1, Math.ceil(v.length / 5));
     const size = Math.ceil(v.length / n);
     for (let i = 0; i < n; i++) {
@@ -34,11 +51,11 @@ export function unitNodes(unit) {
     if (unit.checklist?.length) nodes.push({ id: `${unit.id}-checklist`, type: 'checklist', day: 'samedi' });
     if (unit.defi) nodes.push({ id: `${unit.id}-defi`, type: 'defi', day: 'samedi' });
   }
-  nodes.forEach(nd => { nd.unit = unit; nd.icon = NODE_ICON[nd.type]; nd.label = NODE_LABEL[nd.type] + (nd.part && nd.of > 1 ? ` ${nd.part}/${nd.of}` : nd.part && nd.type === 'dialogue' && !unit.vocab?.length ? ` ${nd.part}` : ''); });
+  nodes.forEach(nd => { nd.unit = unit; nd.icon ||= NODE_ICON[nd.type]; nd.label ||= NODE_LABEL[nd.type] + (nd.part && nd.of > 1 ? ` ${nd.part}/${nd.of}` : nd.part && nd.type === 'dialogue' && !unit.vocab?.length ? ` ${nd.part}` : ''); });
   return nodes;
 }
 
-export function allNodes(content) { return content.units.flatMap(unitNodes); }
+export function allNodes(content) { return content.units.flatMap(u => unitNodes(u, content)); }
 
 export function nodeState(content, p = store.me) {
   const list = allNodes(content);
@@ -168,17 +185,19 @@ export function buildSession(nd, content, opts = {}) {
     return out;
   }
   if (nd.type === 'tn') {
-    const tnw = unit.vocab.filter(w => w.tnLat);
+    const tnw = (nd.vocab || unit.vocab).filter(w => w.tnLat);
     const pool = widen(tnw, content);
     push(X.matchTn(shuffle(tnw)));
     sample(tnw, 6).forEach((w, i) => push(i % 2 ? X.std2tn(w, pool) : X.tn2std(w, pool)));
-    const lines = unit.dialogue || [];
+    const lines = nd.lines || unit.dialogue || [];
     sample(lines, 2).forEach(l => push(X.tnLine(l, lines)));
     push(X.matchTn(sample(tnw, 5)));
     return out;
   }
   if (nd.type === 'dialogue') {
-    const lines = nd.lines, all = unit.dialogue;
+    const all = nd.recapPick ? nd.lines : unit.dialogue;
+    // révision : quelques répliques courtes ou moyennes, tirées au hasard à chaque séance
+    const lines = nd.recapPick ? sample(nd.lines.filter(l => tokensAr(l.ar).length <= 9), nd.recapPick) : nd.lines;
     const makers = [X.buildAr, X.listenBuild, X.buildFr];
     lines.forEach((l, i) => push(makers[i % 3](l, all)));
     sample(lines, 2).forEach(l => push(X.fill(l, all)));
@@ -187,12 +206,12 @@ export function buildSession(nd, content, opts = {}) {
     return out;
   }
   if (nd.type === 'review') {
-    const src = nd.global ? allWords(content) : unit.vocab;
-    const words = nd.global ? sample(src, 12) : weak(src).slice(0, 10);
-    const pool = widen(src, content);
+    const src = nd.recapWords || (nd.global ? allWords(content) : unit.vocab);
+    const words = nd.global ? sample(src, 12) : weak(src).slice(0, nd.recapWords ? 12 : 10);
+    const pool = widen(nd.vocab || src, content);
     push(X.match(sample(words, 5)));
     words.forEach((w, i) => push(tryAll(() => [X.listen, X.spell, X.std2tn, X.pickAr, X.read, X.tn2std][i % 6](w, pool), () => X.pickFr(w, pool))));
-    const lines = nd.global ? content.units.flatMap(u => u.dialogue || []) : (unit.dialogue || []);
+    const lines = nd.lines || (nd.global ? content.units.flatMap(u => u.dialogue || []) : (unit.dialogue || []));
     if (lines.length > 2) sample(lines, 2).forEach((l, i) => push(i ? X.listenBuild(l, lines) : X.buildAr(l, lines)));
     push(X.matchTn(sample(words, 5)));
     push(X.speak(pick(words)));

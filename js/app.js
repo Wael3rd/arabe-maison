@@ -6,7 +6,9 @@ import './persos.js';
 import { switchHtml, wordRow, lineRow } from './dual.js';
 import { abcTab, buildEtape, flashRound, stopRecite, ETAPES } from './alphabet.js';
 const notAbc = id => !id.startsWith('ab:');   // progression de l'alphabet, comptée à part
-import { nodeState, buildSession, runSession, nodeXp, unitNodes, DAYS } from './engine.js';
+import { nodeState, buildSession, runSession, nodeXp, unitNodes, DAYS, recapUnits } from './engine.js';
+// « Unité 4 », ou le nom court d'une unité de révision (« Révision 2 »)
+const uName = u => u.short || `Unité ${u.num}`;
 import { openParent, requirePin } from './parent.js';
 import { cloud, initCloud, syncNow, signIn } from './cloud.js';
 
@@ -72,7 +74,7 @@ function syncLine() {
 function whereIs(p) {
   const { list, current } = nodeState(store.content, p);
   const nd = list.find(n => n.id === current);
-  return nd ? `Unité ${nd.unit.num} · ${nd.icon} ${nd.label}` : 'Parcours terminé 🏆';
+  return nd ? `${uName(nd.unit)} · ${nd.icon} ${nd.label}` : 'Parcours terminé 🏆';
 }
 
 /* ---------------- profils ---------------- */
@@ -142,12 +144,19 @@ const SEANCES = {
   samedi: ['🗣️', 'Samedi : la grande séance de 45 min', n => `Oral, cahier fermé : 🇹🇳 Parle tunisien, 🏆 Révision, dialogue joué avec papa, 🎁 défi de l'unité ${n}. Puis 5 min de cahier : la page du samedi.`],
 };
 
+const recapSpan = u => { const r = recapUnits(u); return r.length ? `des unités ${r[0].num} à ${r[r.length - 1].num}` : ''; };
+const RECAP_SEANCES = {
+  mardi: ['📖', 'Mardi : séance de 20 min avec papa', u => `Relecture à voix haute des mots ${recapSpan(u)} (📘 guide de la révision), puis les étapes 🔁 Mes mots.`],
+  jeudi: ['✍️', 'Jeudi : séance de 20 min avec papa', u => `15 min de cahier (la page du jeudi de la ${u.short.toLowerCase()}), puis l'étape 🎭 Rejoue les dialogues.`],
+  samedi: ['🗣️', 'Samedi : la grande séance de 45 min', u => `Oral, cahier fermé : 🇹🇳 Parle tunisien, 🌀 Grand mélange, un dialogue ${recapSpan(u)} joué avec papa, 🎁 défi. Puis 5 min de cahier : la page du samedi.`],
+};
+
 /* ---------------- le cahier (ce qu'on écrit le jeudi et le samedi) ---------------- */
 const CAHIER_T = { jeudi: ['✍️', 'Page du jeudi', 'Séance d\'écriture : environ 15 min. Tout s\'écrit en arabe standard.'],
   samedi: ['📒', 'Page du samedi', 'À faire à la fin de la séance, en 5 min : pendant la séance, le cahier reste fermé.'] };
 function openCahier(u, day) {
   const t = CAHIER_T[day];
-  const m = modal(`<div class="muted" style="font-weight:800">UNITÉ ${u.num} · ${esc(u.title)}</div>
+  const m = modal(`<div class="muted" style="font-weight:800">${esc(uName(u).toUpperCase())} · ${esc(u.title)}</div>
     <h2>${t[0]} Dans le cahier : ${t[1].toLowerCase()}</h2><p class="muted">${t[2]}</p>${cahierHtml(u, day)}
     <div class="row"><button class="btn ghost" data-x>Fermer</button></div>`);
   m.querySelector('[data-x]').onclick = () => m.close();
@@ -162,15 +171,15 @@ function pathTab(main) {
     <div style="flex:1"><b>${tx >= goal ? 'Objectif du jour atteint ! 🎉' : 'Objectif du jour'}</b><div class="muted">${tx >= goal ? 'Tu peux continuer pour la ligue.' : `Encore ${goal - tx} XP aujourd'hui`}</div></div>
     ${cur ? '<button class="btn small" data-cont>Continuer</button>' : ''}</div>`));
   const today = TODAY_KEY[new Date().getDay()];
-  const s = SEANCES[today];
+  const s = cur?.unit.recap ? RECAP_SEANCES[today] : SEANCES[today];
   if (s && cur) {
     const hasC = cur.unit.cahier?.[today]?.length;
-    const b = h(`<${hasC ? 'button' : 'div'} class="seance"><span class="e">${s[0]}</span><div><b>${s[1]}</b><div class="muted">${s[2](cur.unit.num)}</div>${hasC ? '<div class="cahier-link">📒 Voir ce qu\'on écrit dans le cahier</div>' : ''}</div></${hasC ? 'button' : 'div'}>`);
+    const b = h(`<${hasC ? 'button' : 'div'} class="seance"><span class="e">${s[0]}</span><div><b>${s[1]}</b><div class="muted">${s[2](cur.unit.recap ? cur.unit : cur.unit.num)}</div>${hasC ? '<div class="cahier-link">📒 Voir ce qu\'on écrit dans le cahier</div>' : ''}</div></${hasC ? 'button' : 'div'}>`);
     if (hasC) b.onclick = () => openCahier(cur.unit, today);
     main.append(b);
   }
   pending.forEach(nd => {
-    const b = h(`<button class="seance defi-pending"><span class="e">🎁</span><div><b>Défi en cours · unité ${nd.unit.num}</b><div class="muted">À jouer toute la semaine. Papa le valide quand il est réussi.</div></div></button>`);
+    const b = h(`<button class="seance defi-pending"><span class="e">🎁</span><div><b>Défi en cours · ${esc(uName(nd.unit).toLowerCase())}</b><div class="muted">À jouer toute la semaine. Papa le valide quand il est réussi.</div></div></button>`);
     b.onclick = () => openNode(nd, 'pending');
     main.append(b);
   });
@@ -180,7 +189,7 @@ function pathTab(main) {
   for (const u of c.units) {
     const nodes = list.filter(n => n.unit === u);
     main.append(h(`<div class="unit-banner" style="background:${u.color}">
-      <div><div class="n">Unité ${u.num}</div><h2>${esc(u.title)}</h2></div>
+      <div><div class="n">${esc(uName(u))}</div><h2>${esc(u.title)}</h2></div>
       <button class="guide" data-guide="${u.id}">📘 <b>Guide</b></button></div>`));
     const path = h('<div class="path"></div>');
     let day = null;
@@ -218,9 +227,9 @@ function openNode(nd, st) {
   }
   if (nd.type === 'defi') return openDefi(nd, st);
   if (nd.type === 'checklist') return openChecklist(nd, st);
-  const m = modal(`<div class="muted" style="font-weight:800">UNITÉ ${u.num} · ${esc(u.title)}${nd.day ? ` · ${DAYS[nd.day][1].toUpperCase()}` : ''}</div>
+  const m = modal(`<div class="muted" style="font-weight:800">${esc(uName(u).toUpperCase())} · ${esc(u.title)}${nd.day ? ` · ${DAYS[nd.day][1].toUpperCase()}` : ''}</div>
     <h2>${nd.icon} ${esc(nd.label)}</h2>
-    <p class="muted">${nd.type === 'learn' ? `${nd.words.length} nouveaux mots : ${nd.words.map(w => esc(w.fr)).join(', ')}` : nd.type === 'tn' ? 'Passe de l\'arabe standard au tunisien de la maison.' : nd.type === 'dialogue' ? 'Construis les phrases du dialogue.' : 'Un mélange de tout ce que tu as appris.'}</p>
+    <p class="muted">${nd.desc ? esc(nd.desc) : nd.type === 'learn' ? `${nd.words.length} nouveaux mots : ${nd.words.map(w => esc(w.fr)).join(', ')}` : nd.type === 'tn' ? 'Passe de l\'arabe standard au tunisien de la maison.' : nd.type === 'dialogue' ? 'Construis les phrases du dialogue.' : 'Un mélange de tout ce que tu as appris.'}</p>
     ${u.cahier?.[nd.day]?.length ? `<button class="btn ghost small block" data-cahier style="margin-top:12px">📒 ${CAHIER_T[nd.day][1]} du cahier</button>` : ''}
     <button class="btn block" data-start style="margin-top:12px">${st === 'done' ? 'Refaire' : 'Commencer'} +${xp} XP</button>`);
   m.querySelector('[data-start]').onclick = () => { m.close(); startNode(nd, st); };
@@ -300,10 +309,11 @@ function endScreen({ xp, r, fail, heart, goalHit }) {
 
 /* ---------------- guide d'unité ---------------- */
 export function openGuide(u) {
-  const m = modal(`<div class="muted" style="font-weight:800">GUIDE · UNITÉ ${u.num}</div><h2>${u.icon} ${esc(u.title)}</h2>
+  const m = modal(`<div class="muted" style="font-weight:800">GUIDE · ${esc(uName(u).toUpperCase())}</div><h2>${u.icon} ${esc(u.title)}</h2>
     <p>${esc(u.goal)}</p>
     ${u.notes ? `<div class="tip md">💡 ${md(u.notes)}</div>` : ''}
     <div class="dual-bar">${switchHtml()}</div>
+    ${u.recap ? recapUnits(u).map(r => `<h3 class="section-t">${r.icon} Unité ${r.num} · ${esc(r.title)}</h3>${r.vocab?.length ? `<div class="vocab-list">${r.vocab.map(w => wordRow(w)).join('')}</div>` : ''}${r.dialogue?.length ? `<div class="vocab-list">${r.dialogue.map(lineRow).join('')}</div>` : ''}`).join('') : ''}
     ${u.vocab?.length ? `<h3 class="section-t">Vocabulaire</h3><div class="vocab-list">${u.vocab.map(w => wordRow(w)).join('')}</div>` : ''}
     ${u.dialogue?.length ? `<h3 class="section-t">Dialogue</h3><div class="vocab-list">${u.dialogue.map(lineRow).join('')}</div>` : ''}
     ${u.dialogueNote ? `<div class="md muted">${md(u.dialogueNote)}</div>` : ''}
@@ -316,7 +326,7 @@ export function openGuide(u) {
 /* ---------------- défi & auto-évaluation (validés par papa) ---------------- */
 function openDefi(nd, st) {
   const u = nd.unit;
-  const m = modal(`<div style="text-align:center;font-size:64px">🎁</div><h2>Défi de la semaine · Unité ${u.num}</h2>
+  const m = modal(`<div style="text-align:center;font-size:64px">🎁</div><h2>Défi de la semaine · ${esc(uName(u))}</h2>
     <div class="md">${md(u.defi)}</div>
     <p class="muted">Le défi se lance le samedi et dure toute la semaine. Il ne bloque pas le parcours : mardi, on commence l'unité suivante. Quand le défi est réussi, papa le valide (en général le samedi d'après).</p>
     <div class="row"><button class="btn ghost" data-x>Plus tard</button>${st === 'done' ? '<button class="btn" disabled>Validé ✓</button>' : `<button class="btn gold" data-ok>Papa valide (+${nodeXp(nd)} XP)</button>`}</div>`);
@@ -359,7 +369,7 @@ function practiceTab(main) {
   main.append(list);
   main.append(h('<h3 class="section-t">Guides des unités</h3>'));
   const g = h('<div class="ulist"></div>');
-  store.content.units.forEach(u => g.append(h(`<button class="card urow" data-u="${u.id}"><span class="ic">${u.icon}</span><span class="t">Unité ${u.num} · ${esc(u.title)}</span>📘</button>`)));
+  store.content.units.forEach(u => g.append(h(`<button class="card urow" data-u="${u.id}"><span class="ic">${u.icon}</span><span class="t">${esc(uName(u))} · ${esc(u.title)}</span>📘</button>`)));
   main.append(g);
   main.querySelectorAll('[data-say]').forEach(b => b.onclick = () => tts.speak(b.dataset.say));
   g.querySelectorAll('[data-u]').forEach(b => b.onclick = () => openGuide(store.content.units.find(u => u.id === b.dataset.u)));

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "title": "Arabe à la maison",
- "updatedAt": "2026-10-08",
+ "updatedAt": "2026-12-20",
  "guide": "Douze leçons d'une semaine chacune, environ 150 mots au total : de quoi saluer, se présenter, parler de la famille, de la maison, de la nourriture, de l'école et de ses envies. À la fin, les enfants tiennent une conversation simple de deux minutes avec vous.\n\n**Deux arabes, un seul objectif.** Chaque mot est donné en arabe standard (fusha, avec voyelles courtes, pour lire et écrire) et en tunisien (pour parler en famille). Les enfants lisent et écrivent la version standard ; ils parlent avec vous en tunisien. Quand les deux formes sont identiques ou presque, tant mieux : c'est le cas pour une bonne moitié du vocabulaire choisi.\n\n**Rythme :** 3 séances par semaine, mardi et jeudi 20 minutes, samedi 45 minutes. Les deux séances courtes préparent, la longue du samedi est celle où l'on parle vraiment.\n\n| Jour | Durée | Contenu | Exercices de la leçon |\n| --- | --- | --- | --- |\n| Mardi | 20 min | Lecture lente du vocabulaire à voix haute, papa corrige la prononciation, première lecture du mini-dialogue | Exercice 1 |\n| Jeudi | 20 min | Écriture : copie des mots dans le cahier, exercices écrits (compléter, transformer, associer) | Exercices 2 et 3 |\n| Samedi | 45 min | Oral, cahier fermé pendant la séance : 10 min de révision des leçons précédentes avec un jeu de l'annexe, 20 min de mini-dialogue joué en tunisien avec papa, 10 min de jeu ou de lancement du défi de la semaine. Puis 5 min de cahier : la page du samedi | Exercice 4 + défi + page du samedi |\n\nLe défi de la semaine se lance le samedi et se joue au quotidien jusqu'au samedi suivant, où l'on fait le bilan des points avant de passer à la leçon d'après.\n\n**Le cahier, jeudi et samedi.** Chaque leçon a sa « page du jeudi » et sa « page du samedi » : la liste exacte de ce que l'enfant écrit, ligne par ligne. Le jeudi, c'est la séance d'écriture (15 min de cahier). Le samedi, on parle d'abord, cahier fermé, et on termine par 5 min de trace écrite : ses mots ratés, une phrase sur soi, et le tableau du défi qu'on remplira toute la semaine. Tout s'écrit en arabe standard ; seul le tunisien du défi peut s'écrire en lettres latines.\n\n**Votre rôle :** vous êtes la voix de référence. Les colonnes « prononciation » sont une béquille pour lire seul ; dès que vous êtes là, c'est votre prononciation qui compte. Parlez-leur en tunisien dès la première leçon, même s'ils répondent en français au début.\n\n**Convention de prononciation** (écriture simplifiée, celle des SMS tunisiens) :\n\n| Lettre arabe | Écrit | Exemple |\n| --- | --- | --- |\n| ع | 3 | 3asslema |\n| ح | 7 | 7lib (lait) |\n| خ | kh | khobz (pain) |\n| غ | gh | ghali (cher) |\n| ق | q | qlam (stylo) |\n| ذ | dh | hadha (celui-ci) |\n| ث | th | thlétha (trois) |\n| ش | ch | chams (soleil) |\n\nLes lettres emphatiques (ص ض ط ظ) sont écrites s, d, t, dh : les enfants les entendent chez vous, pas besoin de les compliquer à l'écrit.\n\n**Matériel :** un cahier par enfant (grands carreaux, écriture de droite à gauche), des cartes bristol pour les jeux de l'annexe, et ce document.",
  "games": [
   {
@@ -2066,6 +2066,138 @@
      "**Mes mots ratés :** les mots ratés à la 🏆 Révision (papa en choisit 3 au plus). Chaque mot recopié 3 fois en standard, sur la même ligne.",
      "**Mon bilan :** dans la marge, numéroter ١ à ١٠, un numéro par point de la liste de bilan, et mettre ✓ ou ✗ à côté de chacun pendant que papa lit la liste.",
      "**La suite :** écrire le prochain thème choisi, en français, et en arabe si papa donne le mot."
+    ]
+   }
+  },
+  {
+   "id": "rev1",
+   "num": 13,
+   "short": "Révision 1",
+   "title": "Révision : saluer, la famille, les nombres",
+   "icon": "🔁",
+   "color": "#2D9CDB",
+   "recap": [
+    "u1",
+    "u2",
+    "u3"
+   ],
+   "goal": "Une semaine sans mot nouveau : on reprend les unités 1 à 3 jusqu'à ce que chaque mot sorte sans hésiter, en standard comme en tunisien.",
+   "vocab": [],
+   "notes": "Pas de mots nouveaux : les mots et les dialogues viennent des unités reprises, avec leur voix. Dans « 🔁 Mes mots », chaque enfant voit d'abord SES mots les plus fragiles : les deux enfants n'ont donc pas la même séance. Le 📘 guide de cette révision reprend tout le vocabulaire et les dialogues des unités, pour la relecture du mardi.",
+   "dialogue": [],
+   "dialogueNote": "",
+   "exercises": [],
+   "defi": "**Le jeu des présentations.** Chaque jour, un enfant présente à l'autre un membre de la famille en arabe, comme à un invité : « hadha khali », « hadhi jeddti », avec son âge si on le connaît. Une présentation sans un mot de français vaut 1 point. On fait les comptes le samedi.",
+   "cahier": {
+    "jeudi": [
+     "**En haut de la page :** la date, puis au milieu le jour et le numéro de la révision => الخَميس / مُراجَعة ١",
+     "**Dictée de papa :** papa dit ces 6 mots en tunisien, l'enfant les écrit en arabe standard. Corrigé => أَب / أُمّ / أَخ / أُخْت / جَدّ / جَدّة",
+     "**Les nombres :** écrire de 1 à 10 en lettres, de mémoire, puis comparer avec le corrigé => واحِد / اِثْنان / ثَلاثة / أَرْبَعة / خَمْسة / سِتّة / سَبْعة / ثَمانِية / تِسْعة / عَشَرة",
+     "**Ma carte d'identité :** recopier et compléter (pour la 3e ligne : أَخ, أُخْت, ou les deux) => اِسْمي ..... / عُمْري ..... / عِنْدي ....."
+    ],
+    "samedi": [
+     "**En haut de la page :** la date, puis au milieu le jour => السَّبْت",
+     "**Mes mots ratés :** les mots ratés au 🌀 Grand mélange (papa en choisit 3 au plus). Chaque mot recopié 3 fois en standard, sur la même ligne.",
+     "**Une phrase sur ma famille :** recopier et compléter avec deux personnes de la famille => هَذا ..... وَهَذِهِ ....."
+    ]
+   }
+  },
+  {
+   "id": "rev2",
+   "num": 14,
+   "short": "Révision 2",
+   "title": "Révision : les couleurs, à table, la maison",
+   "icon": "🔁",
+   "color": "#FF9F1C",
+   "recap": [
+    "u4",
+    "u5",
+    "u6"
+   ],
+   "goal": "Une semaine sans mot nouveau : on reprend les unités 4 à 6 (décrire, manger et boire, la maison) pour les utiliser ensemble dans de vraies phrases.",
+   "vocab": [],
+   "notes": "Pas de mots nouveaux : les mots et les dialogues viennent des unités reprises, avec leur voix. Dans « 🔁 Mes mots », chaque enfant voit d'abord SES mots les plus fragiles : les deux enfants n'ont donc pas la même séance. Le 📘 guide de cette révision reprend tout le vocabulaire et les dialogues des unités, pour la relecture du mardi.",
+   "dialogue": [],
+   "dialogueNote": "",
+   "exercises": [],
+   "defi": "**Le restaurant de la maison.** Un soir de la semaine, les enfants tiennent le restaurant : le client (papa ou maman) commande en tunisien, le serveur répète la commande en arabe standard et la note sur un carnet. Bonus : dire où sont les choses sur la table (« el khobz 3al tawla »). Restaurant tenu sans français = défi réussi.",
+   "cahier": {
+    "jeudi": [
+     "**En haut de la page :** la date, puis au milieu le jour et le numéro de la révision => الخَميس / مُراجَعة ٢",
+     "**Dictée de papa :** 6 mots de la maison dits en tunisien, l'enfant les écrit en arabe standard. Corrigé => بَيْت / غُرْفة / مَطْبَخ / باب / طاوِلة / سَرير",
+     "**Les couleurs :** dessiner 6 petits ronds et les colorier, puis écrire le nom de la couleur sous chacun => أَحْمَر / أَزْرَق / أَخْضَر / أَصْفَر / أَبْيَض / أَسْوَد",
+     "**Où est-il ?** recopier et compléter avec في, عَلى ou تَحْت (plusieurs réponses possibles) => الهاتِف ..... الطّاوِلة / الكِتاب ..... السَّرير"
+    ],
+    "samedi": [
+     "**En haut de la page :** la date, puis au milieu le jour => السَّبْت",
+     "**Mes mots ratés :** les mots ratés au 🌀 Grand mélange (papa en choisit 3 au plus). Chaque mot recopié 3 fois en standard, sur la même ligne.",
+     "**Mon repas :** recopier et compléter avec ce qu'on a mangé et bu ce midi => آكُل ..... وَأَشْرَب ....."
+    ]
+   }
+  },
+  {
+   "id": "rev3",
+   "num": 15,
+   "short": "Révision 3",
+   "title": "Révision : le corps, l'école, les jours",
+   "icon": "🔁",
+   "color": "#9B6DFF",
+   "recap": [
+    "u7",
+    "u8",
+    "u9"
+   ],
+   "goal": "Une semaine sans mot nouveau : on reprend les unités 7 à 9 pour parler de soi au quotidien : comment je me sens, ce que je fais à l'école, quel jour et quel temps il fait.",
+   "vocab": [],
+   "notes": "Pas de mots nouveaux : les mots et les dialogues viennent des unités reprises, avec leur voix. Dans « 🔁 Mes mots », chaque enfant voit d'abord SES mots les plus fragiles : les deux enfants n'ont donc pas la même séance. Le 📘 guide de cette révision reprend tout le vocabulaire et les dialogues des unités, pour la relecture du mardi.",
+   "dialogue": [],
+   "dialogueNote": "",
+   "exercises": [],
+   "defi": "**Le bulletin du soir.** Chaque soir, chaque enfant dit en arabe trois choses : le jour (« el youm ... »), comment il se sent (far7an, 3ayyén, labès) et ce qu'il fait à l'école (naqra, nekteb, nel3ab). Trois phrases sans français = 1 point. On fait les comptes le samedi.",
+   "cahier": {
+    "jeudi": [
+     "**En haut de la page :** la date, puis au milieu le jour et le numéro de la révision => الخَميس / مُراجَعة ٣",
+     "**Dictée de papa :** 6 mots de l'école dits en tunisien, l'enfant les écrit en arabe standard. Corrigé => مَدْرَسة / كِتاب / دَفْتَر / قَلَم / مِحْفَظة / صَديق",
+     "**Le corps :** dessiner un bonhomme, puis écrire ces 6 mots à côté, chacun avec une flèche vers la bonne partie => رَأْس / عَيْن / أَنْف / فَم / يَد / قَدَم",
+     "**La semaine :** écrire les 7 jours dans l'ordre, en commençant par lundi => الاِثْنَيْن / الثُّلاثاء / الأَرْبِعاء / الخَميس / الجُمُعة / السَّبْت / الأَحَد"
+    ],
+    "samedi": [
+     "**En haut de la page :** la date, puis au milieu le jour => السَّبْت",
+     "**Mes mots ratés :** les mots ratés au 🌀 Grand mélange (papa en choisit 3 au plus). Chaque mot recopié 3 fois en standard, sur la même ligne.",
+     "**Ma météo :** recopier et compléter avec le jour, puis حارّ ou بارِد => اليَوْم ..... / الجَوّ ....."
+    ]
+   }
+  },
+  {
+   "id": "rev4",
+   "num": 16,
+   "short": "Révision 4",
+   "title": "Révision : les verbes, les questions, la grande conversation",
+   "icon": "🔁",
+   "color": "#16875A",
+   "recap": [
+    "u10",
+    "u11",
+    "u12"
+   ],
+   "goal": "Dernière semaine du niveau 1 : on reprend les verbes, les mots-questions et la grande conversation de l'unité 12, pour la jouer sans le texte et avec ses propres réponses.",
+   "vocab": [],
+   "notes": "Pas de mots nouveaux : les mots et les dialogues viennent des unités reprises, avec leur voix. Dans « 🔁 Mes mots », chaque enfant voit d'abord SES mots les plus fragiles : les deux enfants n'ont donc pas la même séance. Le 📘 guide de cette révision reprend tout le vocabulaire et les dialogues des unités, pour la relecture du mardi.",
+   "dialogue": [],
+   "dialogueNote": "",
+   "exercises": [],
+   "defi": "**La grande conversation.** Jouer avec papa la conversation de l'unité 12 en tunisien, sans le texte, puis la rejouer en changeant trois choses (le jour, ce qu'on mange, l'âge du frère ou de la sœur). Réussie deux fois dans la semaine = défi validé, et le niveau 1 est bouclé.",
+   "cahier": {
+    "jeudi": [
+     "**En haut de la page :** la date, puis au milieu le jour et le numéro de la révision => الخَميس / مُراجَعة ٤",
+     "**Dictée de papa :** 6 mots-questions dits en tunisien, l'enfant les écrit en arabe standard. Corrigé => مَنْ ؟ / ماذا ؟ / أَيْنَ ؟ / مَتى ؟ / لِماذا ؟ / كَيْفَ ؟",
+     "**Moi et toi :** recopier chaque verbe avec « je » puis avec « tu », sur la même ligne => أَذْهَب ، تَذْهَب / أَنام ، تَنام / أَسْمَع ، تَسْمَع / أَتَكَلَّم ، تَتَكَلَّم",
+     "**Répondre :** recopier ces 3 questions et écrire sa réponse sous chacune (papa corrige au stylo vert) => ما اسْمُكَ ؟ / أَيْنَ تَذْهَب الآن ؟ / ماذا تَفْعَل في المَدْرَسة ؟"
+    ],
+    "samedi": [
+     "**En haut de la page :** la date, puis au milieu le jour => السَّبْت",
+     "**Mes mots ratés :** les mots ratés au 🌀 Grand mélange (papa en choisit 3 au plus). Chaque mot recopié 3 fois en standard, sur la même ligne.",
+     "**Mes questions pour papa :** écrire 3 questions avec 3 mots-questions différents (مَنْ, أَيْنَ, مَتى, لِماذا, كَيْفَ...). On les pose à papa samedi prochain, en tunisien."
     ]
    }
   }
